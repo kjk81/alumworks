@@ -6,7 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useSyncExternalStore } from "react";
 import { createClient, subscribeAsUser } from "@/lib/supabase/client";
 import { isLive } from "@/lib/supabase/env";
-import { EventsIcon, GroupsIcon, HomeIcon, PeopleIcon, PinIcon, ProfileIcon } from "./nav-icons";
+import { EventsIcon, GroupsIcon, HomeIcon, Logo, PeopleIcon, PinIcon, ProfileIcon } from "./nav-icons";
 
 type Me = { id: string; name: string; avatar_url: string | null; kind: string } | null;
 
@@ -56,7 +56,7 @@ export function Shell({ me, place, unreadThreads, newNotifs, children }: { me: M
     <>
       <header className="top">
         <div className="top-in">
-          <Link href="/feed" className="mark" aria-label="AlumWorks home">AlumWorks</Link>
+          <Link href="/feed" className="mark" aria-label="AlumWorks home"><Logo />AlumWorks</Link>
           <nav className="nav" aria-label="Main">
             {nav.map(({ href, label, icon: Icon, match, exclude }) => {
               const on = path !== exclude && match.some((m) => path === m || path.startsWith(`${m}/`));

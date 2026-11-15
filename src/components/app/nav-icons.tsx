@@ -19,6 +19,12 @@ export const PeopleIcon = ({ className }: P) => (
   </svg>
 );
 
+/** The octopus tile; the wordmark beside it carries the name for screen readers. */
+export const Logo = () => (
+  // eslint-disable-next-line @next/next/no-img-element
+  <img className="logo" src="/brand/alumworks-logo.png" width={44} height={44} alt="" />
+);
+
 export const GroupsIcon = ({ className }: P) => (
   <svg className={className} width="20" height="19" viewBox="0 0 19.7321 18.6667" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
     <path d="M13.7985 15.7933L13.2652 11.5233C13.1896 10.9185 12.8957 10.3622 12.4387 9.95885C11.9817 9.55555 11.3931 9.3331 10.7835 9.33333H8.94687C8.33764 9.33351 7.74944 9.55614 7.29277 9.9594C6.83611 10.3627 6.54242 10.9188 6.46687 11.5233L5.93271 15.7933C5.90339 16.0279 5.92432 16.2661 5.9941 16.492C6.06389 16.7178 6.18093 16.9263 6.33746 17.1035C6.49399 17.2807 6.68642 17.4225 6.90198 17.5196C7.11754 17.6167 7.35129 17.6668 7.58771 17.6667H12.1444C12.3807 17.6667 12.6144 17.6165 12.8298 17.5193C13.0453 17.4222 13.2376 17.2803 13.3941 17.1032C13.5505 16.926 13.6675 16.7176 13.7372 16.4918C13.8069 16.2659 13.8278 16.0279 13.7985 15.7933Z" />

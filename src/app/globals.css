@@ -63,7 +63,8 @@ button:disabled { cursor: default; }
 /* ---------- shell ---------- */
 .top { position: sticky; top: 0; z-index: 30; background: var(--cream); }
 .top-in { max-width: 1512px; margin: 0 auto; height: 63px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 20px; padding: 0 20px; }
-.mark { font-family: var(--hand); font-size: 36px; line-height: 1; color: #000; justify-self: start; letter-spacing: 0.01em; }
+.mark { font-family: var(--hand); font-size: 36px; line-height: 1; color: #000; justify-self: start; letter-spacing: 0.01em; display: inline-flex; align-items: center; gap: 10px; }
+.mark .logo { flex: none; width: 44px; height: 44px; display: block; }
 .nav { display: flex; gap: 18px; height: 100%; }
 .nav a { display: flex; align-items: center; gap: 5px; font-family: var(--body); font-weight: 400; font-size: 14px; line-height: 1; color: var(--text-1); position: relative; }
 .nav a svg { flex: none; }
@@ -452,7 +453,8 @@ button.link:disabled { color: var(--text-3); cursor: default; }
 }
 @media (max-width: 900px) {
   .top-in { grid-template-columns: auto 1fr; gap: 10px; padding: 0 14px; height: 54px; }
-  .mark { font-size: 30px; }
+  .mark { font-size: 30px; gap: 8px; }
+  .mark .logo { width: 36px; height: 36px; }
   .where { display: none; }
   .nav { position: fixed; bottom: 0; left: 0; right: 0; height: 60px; background: var(--card); box-shadow: 0 -6px 20px -10px rgb(76 69 59 / 0.3); justify-content: space-around; gap: 0; z-index: 40; }
   .nav a { flex-direction: column; gap: 2px; font-size: 11px; padding: 6px 4px 0; justify-content: center; }
