@@ -156,7 +156,7 @@ export function NewEventButton({ cities, myCity, myKind, groupId, label = "Host 
             </label>
             <label className="fl">Listed
               <select className="field" name="visibility" defaultValue="public">
-                <option value="public">Public in Swarm</option>
+                <option value="public">Public in AlumWorks</option>
                 {groupId && <option value="group">Group members only</option>}
                 {!repeat && <option value="private">Invite only</option>}
               </select>
@@ -213,7 +213,7 @@ export function ImportButton({ cities, myCity, groupId }: Omit<Ctx, "myKind"> & 
           </div>
           <p className="sm muted">
             {mode === "link"
-              ? "Paste a Luma, Eventbrite or Partiful page. It shows up in Swarm with you marked going, so other Jackets see who’s headed there."
+              ? "Paste a Luma, Eventbrite or Partiful page. It shows up in AlumWorks with you marked going, so other Jackets see who’s headed there."
               : "Paste an iCal link (Luma calendar, public Google Calendar .ics). Its events import now and stay synced daily."}
           </p>
           <label className="fl">{mode === "link" ? "Event link" : "Calendar link"}

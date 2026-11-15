@@ -75,7 +75,7 @@ export default async function FeedPage({ searchParams }: { searchParams: SearchP
             </Link>
           ))}
           <Link href="/opportunities" className="row-link" style={{ color: "var(--plum)", fontWeight: 500 }}>Opportunities board <ChevronRight size={20} strokeWidth={2} aria-hidden /></Link>
-          <Link href="/search" className="row-link" style={{ color: "var(--plum)", fontWeight: 500 }}>Search Swarm <ChevronRight size={20} strokeWidth={2} aria-hidden /></Link>
+          <Link href="/search" className="row-link" style={{ color: "var(--plum)", fontWeight: 500 }}>Search AlumWorks <ChevronRight size={20} strokeWidth={2} aria-hidden /></Link>
         </nav>
       </aside>
 

@@ -22,7 +22,7 @@ export async function geocode(admin: Admin, query: string, budget?: { n: number 
   try {
     const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q)}`;
     const res = await fetch(url, {
-      headers: { "user-agent": process.env.GEOCODER_USER_AGENT ?? "SwarmAlumni/1.0 (event import)" },
+      headers: { "user-agent": process.env.GEOCODER_USER_AGENT ?? "AlumWorks/1.0 (event import)" },
       signal: AbortSignal.timeout(8_000),
     });
     await new Promise((r) => setTimeout(r, 1100));

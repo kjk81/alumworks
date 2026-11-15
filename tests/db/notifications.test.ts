@@ -474,7 +474,7 @@ describe("badge notifications", () => {
   it("signup badges notify the owner", async () => {
     const s = await w.student();
     const titles = (await ofType(s, "badge")).map((n) => n.title).sort();
-    expect(titles).toEqual(["You earned the Current Yellow Jacket badge", "You earned the Early Swarm badge"]);
+    expect(titles).toEqual(["You earned the Current Yellow Jacket badge", "You earned the Early AlumWorks badge"]);
     expect((await ofType(s, "badge", { dedupe_key: "badge:buzz" }))[0]).toMatchObject({ body: "A current Georgia Tech student", link: "/profile" });
   });
 

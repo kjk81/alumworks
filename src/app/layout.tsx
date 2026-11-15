@@ -8,7 +8,7 @@ const hand = Gaegu({ variable: "--font-hand", subsets: ["latin"], weight: ["400"
 const button = Nunito({ variable: "--font-button", subsets: ["latin"], weight: ["600", "700"] });
 
 export const metadata: Metadata = {
-  title: { default: "Swarm", template: "%s · Swarm" },
+  title: { default: "AlumWorks", template: "%s · AlumWorks" },
   description: "The Georgia Tech network: find Jackets by company, city and interest, answer opportunities from alumni, and show up together.",
 };
 

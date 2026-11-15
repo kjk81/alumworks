@@ -179,7 +179,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Searc
 
         <div className="page-head" style={{ alignItems: "center", marginBottom: 12 }}>
           <div className="row" style={{ alignItems: "baseline" }}>
-            <h1 id="net-h" className="h2" style={{ fontWeight: 600, color: "#000" }}>Da network</h1>
+            <h1 id="net-h" className="h2" style={{ fontWeight: 600, color: "#000" }}>The Directory</h1>
             <span className="sm muted num">{results.length >= (f.limit ?? 60) ? `First ${results.length}` : `${results.length} ${results.length === 1 ? "person" : "people"}`}</span>
           </div>
           <nav className="view-toggle" aria-label="View">

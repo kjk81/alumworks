@@ -2,7 +2,7 @@
 export function AuthFrame({ children, wide }: { children: React.ReactNode; wide?: boolean }) {
   return (
     <div className="auth">
-      <header className="top"><div className="top-in"><span className="mark">SWARM</span></div></header>
+      <header className="top"><div className="top-in"><span className="mark">AlumWorks</span></div></header>
       <div className="pin" />
       <main className="auth-card" style={wide ? { width: "min(720px, calc(100vw - 32px))" } : undefined}>{children}</main>
     </div>

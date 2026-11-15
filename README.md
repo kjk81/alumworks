@@ -1,4 +1,4 @@
-# Swarm
+# AlumWorks
 
 Alumni network for Georgia Tech: discover alumni and students, events and groups on a map, recurring meetups, "looking for people to do ___ with" posts,
 opportunities posted by alumni, invites, and an inbox with notifications.

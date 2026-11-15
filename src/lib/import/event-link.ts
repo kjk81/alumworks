@@ -8,7 +8,7 @@ import type { ImportedEvent } from "./ics";
  */
 export async function fetchEventLink(link: string): Promise<Partial<ImportedEvent> & { url: string }> {
   const { url, text: html } = await fetchPublic(link, {
-    headers: { "user-agent": "SwarmBot/1.0 (+event import)", accept: "text/html" },
+    headers: { "user-agent": "AlumWorksBot/1.0 (+event import)", accept: "text/html" },
     maxBytes: 2_000_000,
   });
   return { ...fromOpenGraph(html), ...fromJsonLd(html), url };

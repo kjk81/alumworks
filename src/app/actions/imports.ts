@@ -17,7 +17,7 @@ export async function addCalendar(url: string, opts: { name?: string; city?: str
     // URLs are unique across everyone, and RLS hides other people's calendars, so look the URL up as admin.
     const { data: existing } = await admin.from("external_calendars").select("id,url,city,group_id,added_by").eq("url", clean).maybeSingle();
     if (existing) {
-      if (existing.added_by !== me) throw new Error("That calendar is already synced on Swarm, so its events are already here.");
+      if (existing.added_by !== me) throw new Error("That calendar is already synced on AlumWorks, so its events are already here.");
       const res = await syncCalendar(admin, existing);
       if (res.error) throw new Error(`The sync failed: ${res.error}`);
       return res;

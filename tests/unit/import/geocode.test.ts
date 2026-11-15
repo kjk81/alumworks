@@ -65,14 +65,14 @@ describe("geocode: lookups", () => {
     const { calls } = stubFetch({ [nominatim("tech square, atlanta")]: { body: JSON.stringify([{ lat: "33.7765", lon: "-84.3889" }]) } });
     expect(await run(a, "Tech Square, Atlanta")).toEqual({ lat: 33.7765, lng: -84.3889 });
     expect(a.queries("geocode_cache", "upsert")[0].payload).toEqual({ query: "tech square, atlanta", lat: 33.7765, lng: -84.3889 });
-    expect((calls[0].init.headers as Record<string, string>)["user-agent"]).toBe("SwarmAlumni/1.0 (event import)");
+    expect((calls[0].init.headers as Record<string, string>)["user-agent"]).toBe("AlumWorks/1.0 (event import)");
   });
 
   it("uses GEOCODER_USER_AGENT when set", async () => {
-    vi.stubEnv("GEOCODER_USER_AGENT", "Swarm/2 (ops@example.com)");
+    vi.stubEnv("GEOCODER_USER_AGENT", "AlumWorks/2 (ops@example.com)");
     const { calls } = stubFetch({ [nominatim("tech square")]: { body: "[]" } });
     await run(admin(), "Tech Square");
-    expect((calls[0].init.headers as Record<string, string>)["user-agent"]).toBe("Swarm/2 (ops@example.com)");
+    expect((calls[0].init.headers as Record<string, string>)["user-agent"]).toBe("AlumWorks/2 (ops@example.com)");
   });
 
   it("caches an empty result as a miss", async () => {

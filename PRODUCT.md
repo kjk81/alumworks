@@ -12,7 +12,7 @@ Georgia Tech students and alumni, equally. A student wants to find an alum at a 
 
 ## Product Purpose
 
-Swarm is Georgia Tech's alumni network, in two jobs, in this order:
+AlumWorks is Georgia Tech's alumni network, in two jobs, in this order:
 
 1. **Networking (primary).** Find fellow Jackets by school, city, job, company, interests and class year; connect; message; see opportunities (jobs, internships, referrals, mentorship) posted by alumni; join alumni groups.
 2. **Showing up in person (secondary).** Groups, recurring meetups, events with signup lists, and "looking for people to do ___ with" posts turn those connections into plans with a time and a place.
@@ -44,7 +44,7 @@ Think Harvard's alumni network, but cool: the reach and credibility of an instit
 
 ## Brand Commitments
 
-- Name: Swarm (a Georgia Tech Yellow Jackets reference). Strong theming and a mascot are planned; the mascot asset does not exist yet.
+- Name: AlumWorks. Strong theming and a mascot are planned; the mascot asset does not exist yet.
 - Reference point (craft and credibility, not look): Harvard's alumni network, made cool.
 
 ## Evidence on Hand
