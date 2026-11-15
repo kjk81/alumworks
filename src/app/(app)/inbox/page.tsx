@@ -31,7 +31,7 @@ export default function InboxPage() {
     <div className={`card dm ${act ? "has" : ""}`}>
       <div className="lst">
         <div className="tabs">
-          {([["primary", "Primary"], ["business", "Business"], ["groups", "Groups"]] as const).map(([k, l]) => (
+          {([["primary", "Primary"], ["groups", "Groups"]] as const).map(([k, l]) => (
             <button key={k} className={`chip ${a.box === k ? "on" : ""}`} onClick={() => a.setBox(k)}>
               {l}{cnt(k) ? ` · ${cnt(k)}` : ""}
             </button>
@@ -68,14 +68,7 @@ export default function InboxPage() {
                 <b>{act.name}</b>
                 <div className="muted sm">{act.sub}</div>
               </div>
-              {act.box !== "groups" ? (
-                <div className="seg" style={{ marginLeft: "auto" }}>
-                  <button className={act.box === "primary" ? "on" : ""} onClick={() => a.moveThread("primary")}>Personal</button>
-                  <button className={act.box === "business" ? "on" : ""} onClick={() => a.moveThread("business")}>Business</button>
-                </div>
-              ) : (
-                <span className="tag" style={{ marginLeft: "auto" }}>Group chat</span>
-              )}
+              {act.box === "groups" && <span className="tag" style={{ marginLeft: "auto" }}>Group chat</span>}
             </header>
             <div className="msgs">
               {act.msgs.map((m, i) => (
@@ -99,7 +92,7 @@ export default function InboxPage() {
             </form>
           </>
         ) : (
-          <div className="empty">Pick a conversation. Cold messages from the directory can be tagged Personal or Business, and sort themselves.</div>
+          <div className="empty">Pick a conversation. Group and event chats live under Groups.</div>
         )}
       </div>
     </div>

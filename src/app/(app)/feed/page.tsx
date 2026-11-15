@@ -11,8 +11,6 @@ type Mode = "feed" | "postings" | "swipe";
 export default function FeedPage() {
   const a = useApp();
   const [mode, setMode] = useState<Mode>("feed");
-  const canPost = a.role !== "student";
-
   return (
     <>
       <div className="row wrap" style={{ justifyContent: "space-between", marginBottom: 16 }}>
@@ -21,20 +19,10 @@ export default function FeedPage() {
           <button className={mode === "postings" ? "on" : ""} onClick={() => setMode("postings")}><Icon n="brief" s={15} /> Postings</button>
           <button className={mode === "swipe" ? "on" : ""} onClick={() => setMode("swipe")}><Icon n="heart" s={15} /> Swipe</button>
         </div>
-        {canPost ? (
-          <button className="btn" onClick={() => a.openModal({ t: "compose" })}>
-            <Icon n="plus" s={16} /> {a.role === "recruiter" ? "Post a role" : "New post"}
-          </button>
-        ) : (
-          <span className="muted sm">{a.live ? "Only alumni and recruiters can post" : "Switch to Alumni or Recruiter to post"}</span>
-        )}
+        <button className="btn" onClick={() => a.openModal({ t: "compose" })}>
+          <Icon n="plus" s={16} /> New post
+        </button>
       </div>
-      {a.role === "recruiter" && (
-        <div className="card banner">
-          <Icon n="brief" s={20} />
-          <span className="sm"><b>Recruiter access.</b> Post roles and message students directly. Replies land in your Business inbox, and alumni can refer candidates to your posts.</span>
-        </div>
-      )}
       {mode === "feed" && <FeedList />}
       {mode === "postings" && <Postings />}
       {mode === "swipe" && <Swipe />}
@@ -45,7 +33,7 @@ export default function FeedPage() {
 function FeedList() {
   const a = useApp();
   const [kind, setKind] = useState("all");
-  const kinds = [["all", "All"], ["job", "Jobs"], ["group", "Groups"], ["talk", "Discussions"], ["announce", "Announcements"]];
+  const kinds = [["all", "All"], ["job", "Opportunities"], ["group", "Looking for people"], ["talk", "Discussions"], ["announce", "Announcements"]];
   const list = a.posts.filter((p) => kind === "all" || p.kind === kind);
   const near = [...a.items].sort((x, y) => a.dist(x.city) - a.dist(y.city) || y.n - x.n).slice(0, 4);
   const side =
@@ -76,7 +64,7 @@ function FeedList() {
           <Link className="btn ghost sm" href="/discover" style={{ marginTop: 8 }}>See all events</Link>
         </div>
         <div className="card side">
-          <h3>{a.role === "student" ? "Mentors open this week" : a.role === "alumni" ? "Students asking for you" : "Students open to roles"}</h3>
+          <h3>{a.role === "student" ? "Mentors open this week" : "Students asking for you"}</h3>
           {side.map((p) => (
             <button key={p.id} className="mini" onClick={() => a.openModal({ t: "person", id: p.id })} style={{ font: "inherit", color: "inherit", cursor: "pointer" }}>
               <Avatar name={p.name} size={38} />
@@ -125,7 +113,7 @@ function Postings() {
                   <td>{p.co}</td>
                   <td>{p.loc}</td>
                   <td><div className="row"><Avatar name={who?.name ?? "Alum"} size={30} /><span>{who?.name}</span></div></td>
-                  <td><button className="btn sm" onClick={() => a.openThread(p.by, true)}>Message</button></td>
+                  <td><button className="btn sm" onClick={() => a.openThread(p.by)}>Message</button></td>
                 </tr>
               );
             })}
@@ -133,7 +121,7 @@ function Postings() {
           </tbody>
         </table>
       </div>
-      <p className="muted sm" style={{ marginTop: 12 }}>Applicants message the poster first. Replies land in the poster&apos;s Business inbox.</p>
+      <p className="muted sm" style={{ marginTop: 12 }}>Opportunities are posted by GT alumni. Message the poster directly, no portal.</p>
     </>
   );
 }

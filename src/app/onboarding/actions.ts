@@ -4,27 +4,34 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { isLive } from "@/lib/supabase/env";
 
+// Students: @gatech.edu account (enforced in the database). Alumni: any email, plus student ID, last name and grad year.
 export async function createProfile(_prev: { error?: string } | undefined, form: FormData): Promise<{ error?: string }> {
   if (!isLive()) redirect("/feed");
   const sb = await createClient();
   const { data } = await sb.auth.getUser();
   if (!data.user) redirect("/login");
 
-  const kind = String(form.get("kind") ?? "");
-  const name = String(form.get("name") ?? "").trim();
-  if (!["student", "alumni", "recruiter"].includes(kind)) return { error: "Pick a role." };
-  if (!name) return { error: "Add your name." };
-  const num = (k: string) => Number(form.get(k)) || null;
+  const s = (k: string) => String(form.get(k) ?? "").trim();
+  const kind = s("kind");
+  if (!["student", "alumni"].includes(kind)) return { error: "Pick student or alumni." };
+  if (!s("first_name")) return { error: "Add your first name." };
+  const studentId = s("student_id").replace(/\D/g, "") || null;
+  const gradYear = /^\d{4}$/.test(s("grad_year")) ? Number(s("grad_year")) : null;
+  if (kind === "alumni" && (!s("last_name") || !studentId || !gradYear)) {
+    return { error: "Alumni sign up with student ID, last name and graduation year." };
+  }
 
-  const { error } = await sb.from("profiles").insert({
-    user_id: data.user.id,
-    kind,
-    name,
-    headline: String(form.get("headline") ?? "").trim(),
-    company: String(form.get("company") ?? "").trim(),
-    city: String(form.get("city") ?? "") || null,
-    grad_year: num("grad_year"),
-    major: String(form.get("major") ?? "").trim(),
+  const { error } = await sb.rpc("create_my_profile", {
+    p_kind: kind,
+    p_first_name: s("first_name"),
+    p_last_name: s("last_name"),
+    p_grad_year: gradYear,
+    p_student_id: studentId,
+    p_city: s("city") || null,
+    p_college: s("college") || null,
+    p_major: s("major"),
+    p_headline: s("headline"),
+    p_company: s("company"),
   });
   if (error) return { error: error.message };
   redirect("/feed");

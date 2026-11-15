@@ -12,7 +12,10 @@ export default async function OnboardingPage() {
   if (!data.user) redirect("/login");
   const { data: mine } = await sb.from("profiles").select("id").eq("user_id", data.user.id).maybeSingle();
   if (mine) redirect("/feed");
-  const { data: cities } = await sb.from("cities").select("code,name").order("name");
+  const [{ data: cities }, { data: colleges }] = await Promise.all([
+    sb.from("cities").select("code,name").order("name"),
+    sb.from("colleges").select("code,name").order("name"),
+  ]);
   const gt = (data.user.email ?? "").toLowerCase().endsWith("@gatech.edu");
-  return <OnboardingForm cities={cities ?? []} gt={gt} />;
+  return <OnboardingForm cities={cities ?? []} colleges={colleges ?? []} gt={gt} />;
 }

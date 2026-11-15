@@ -20,7 +20,7 @@ const TITLES: Record<string, [string, string]> = {
   "/feed": ["Feed", "Postings, announcements and conversations from alumni near you."],
   "/directory": ["Directory", "Search every alum by city, company or what they are open to."],
   "/discover": ["Discover", "Events, alumni groups and open roles, by distance or popularity."],
-  "/inbox": ["Inbox", "Personal chats, business replies and group chats, sorted."],
+  "/inbox": ["Inbox", "Personal chats and group chats, sorted."],
   "/profile": ["Your profile", "This is how alumni see you."],
 };
 
@@ -63,7 +63,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <div className="ctl">
             {!a.live && (
               <div className="seg" role="group" aria-label="Role">
-                {(["student", "alumni", "recruiter"] as Role[]).map((r) => (
+                {(["student", "alumni", "official"] as Role[]).map((r) => (
                   <button key={r} className={a.role === r ? "on" : ""} onClick={() => a.setRole(r)}>
                     {r[0].toUpperCase() + r.slice(1)}
                   </button>

@@ -1,0 +1,73 @@
+import "server-only";
+import { check, read } from "@/lib/server/action";
+import type { EventProof, EventRec, EventRow, GroupRow, UpcomingEvent } from "@/lib/models";
+
+export type UpcomingFilters = {
+  near?: { lat: number; lng: number }; // defaults to your city
+  radiusKm?: number;
+  city?: string;
+  from?: string;
+  to?: string;
+  tags?: string[];
+  groupId?: string;
+  q?: string;
+  limit?: number;
+  offset?: number;
+};
+
+/** Meetups coming up near you, each with "N alumni are going" social proof. */
+export function upcomingEvents(f: UpcomingFilters = {}) {
+  return read(
+    async (sb) =>
+      check(
+        await sb.rpc("upcoming_events", {
+          p_lat: f.near?.lat ?? null, p_lng: f.near?.lng ?? null, p_radius_km: f.radiusKm ?? 80, p_city: f.city ?? null,
+          ...(f.from && { p_from: f.from }), ...(f.to && { p_to: f.to }), p_tags: f.tags ?? null, p_group: f.groupId ?? null,
+          p_q: f.q ?? null, p_lim: f.limit ?? 30, p_off: f.offset ?? 0,
+        }),
+      ) as UpcomingEvent[],
+    [] as UpcomingEvent[],
+  );
+}
+
+export function recommendEvents(limit = 10) {
+  return read(async (sb) => check(await sb.rpc("recommend_events", { p_lim: limit })) as EventRec[], [] as EventRec[]);
+}
+
+export function eventProof(eventId: string) {
+  return read(async (sb) => check(await sb.rpc("event_proof", { p_event: eventId })) as EventProof | null, null as EventProof | null);
+}
+
+export type EventDetail = {
+  event: EventRow;
+  group: Pick<GroupRow, "id" | "name" | "member_count"> | null;
+  proof: EventProof | null;
+  threadId: string | null;
+};
+
+export function getEvent(id: string) {
+  return read(async (sb) => {
+    const [e, proof, thread] = await Promise.all([
+      sb.from("events").select("*, group:groups(id,name,member_count)").eq("id", id).maybeSingle(),
+      sb.rpc("event_proof", { p_event: id }),
+      sb.from("threads").select("id").eq("event_id", id).maybeSingle(),
+    ]);
+    const row = check(e) as (EventRow & { group: EventDetail["group"] }) | null;
+    if (!row) return null;
+    const { group, ...event } = row;
+    return { event, group, proof: check(proof) as EventProof | null, threadId: (thread.data as { id: string } | null)?.id ?? null };
+  }, null as EventDetail | null);
+}
+
+/** Events you're going to / maybe going to, soonest first. */
+export function myEvents() {
+  return read(async (sb) => {
+    const me = check(await sb.rpc("my_profile_id")) as string | null;
+    if (!me) return [];
+    const rows = check(
+      await sb.from("event_attendees").select("status, event:events!inner(*)").eq("profile_id", me)
+        .gte("event.starts_at", new Date(Date.now() - 3 * 3600e3).toISOString()),
+    ) as unknown as { status: "going" | "maybe"; event: EventRow }[];
+    return rows.sort((a, b) => a.event.starts_at.localeCompare(b.event.starts_at));
+  }, [] as { status: "going" | "maybe"; event: EventRow }[]);
+}

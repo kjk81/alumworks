@@ -1,6 +1,7 @@
+// View model for the current UI. Database shapes live in models.ts; compat.ts maps between them.
 export type Kind = "event" | "group" | "job";
-export type Role = "student" | "alumni" | "recruiter";
-export type Box = "primary" | "business" | "groups";
+export type Role = "student" | "alumni" | "official";
+export type Box = "primary" | "groups";
 
 export type City = { code: string; name: string; lon: number; lat: number; alumni: number };
 
@@ -44,7 +45,6 @@ export type Post = {
   time: string;
   likes: number;
   replies?: number;
-  biz?: boolean;
   loc?: string;
   co?: string;
   jt?: string;

@@ -59,7 +59,7 @@ export function Avatar({ name, size = 44 }: { name: string; size?: number }) {
   );
 }
 
-export const unit = (it: Item) => (it.kind === "event" ? "going" : it.kind === "group" ? "members" : "applied");
+export const unit = (it: Item) => (it.kind === "event" ? "going" : it.kind === "group" ? "members" : "interested");
 
 export function ActBtn({ it }: { it: Item }) {
   const a = useApp();
@@ -74,7 +74,7 @@ export function ActBtn({ it }: { it: Item }) {
   if (it.kind === "job") {
     const host = it.by ? a.person(it.by) : undefined;
     return (
-      <button className="btn sm" disabled={!host} onClick={() => it.by && a.openThread(it.by, true)}>
+      <button className="btn sm" disabled={!host} onClick={() => it.by && a.openThread(it.by)}>
         <Icon n="send" s={14} /> {it.tag === "mentorship" ? "Ask to join" : `Message ${host?.name.split(" ")[0] ?? "poster"}`}
       </button>
     );
@@ -150,11 +150,11 @@ export function ProfileCard({ p, mine, noact }: { p: Person; mine?: boolean; noa
         <div className="row wrap" style={{ gap: 6, marginTop: 12 }}>{p.int.map((i) => <span key={i} className="chip on">{i}</span>)}</div>
         {!mine && !noact && (
           <div className="row wrap" style={{ marginTop: 16 }}>
-            <button className="btn" onClick={() => a.openThread(p.id, a.role === "recruiter")}>
-              <Icon n="send" s={16} /> {a.role === "recruiter" ? "Reach out" : "Say hi"}
+            <button className="btn" onClick={() => a.openThread(p.id)}>
+              <Icon n="send" s={16} /> Say hi
             </button>
             {a.role === "student" && p.open.includes("Mentoring") && !p.stu && (
-              <button className="btn ghost" onClick={() => a.openThread(p.id, false, "Hi, I am a CS student and would love to ask about your path. Could you spare 20 minutes?")}>
+              <button className="btn ghost" onClick={() => a.openThread(p.id, "Hi, I am a CS student and would love to ask about your path. Could you spare 20 minutes?")}>
                 Ask for mentorship
               </button>
             )}
@@ -165,7 +165,7 @@ export function ProfileCard({ p, mine, noact }: { p: Person; mine?: boolean; noa
   );
 }
 
-const kindLabel = { announce: "Announcement", job: "Job posting", group: "Group invite", talk: "Discussion" };
+const kindLabel = { announce: "Announcement", job: "Opportunity", group: "Looking for people", talk: "Discussion" };
 
 export function PostCard({ p }: { p: Post }) {
   const a = useApp();
@@ -182,7 +182,6 @@ export function PostCard({ p }: { p: Post }) {
           <div className="muted sm">{p.time === "now" ? "just now" : `${p.time} ago`} · {p.aud}</div>
         </div>
         <span style={{ marginLeft: "auto" }} className="row">
-          {p.biz && <span className="tag biz">Business</span>}
           <span className="tag">{kindLabel[p.kind]}</span>
         </span>
       </div>
@@ -194,7 +193,7 @@ export function PostCard({ p }: { p: Post }) {
         </button>
         {p.replies ? <span className="chip">{p.replies} replies</span> : null}
         {p.kind === "job" && who && p.by !== a.me.id && (
-          <button className="btn sm" onClick={() => a.openThread(p.by, true)}><Icon n="send" s={14} /> Message {name.split(" ")[0]}</button>
+          <button className="btn sm" onClick={() => a.openThread(p.by)}><Icon n="send" s={14} /> Message {name.split(" ")[0]}</button>
         )}
         {it && <ActBtn it={it} />}
       </div>

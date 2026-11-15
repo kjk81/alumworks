@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { audienceLabel } from "@/lib/compat";
 import { distText, streetViewUrl } from "@/lib/geo";
 import type { Item, Post } from "@/lib/types";
 import { useApp } from "./store";
@@ -121,15 +122,24 @@ function NotifModal() {
 
 function ComposeModal() {
   const a = useApp();
-  const rec = a.role === "recruiter";
-  const aud = rec ? ["Students and recent grads"] : ["All alumni", ...a.cities.map((c) => `Alumni in ${c.name}`), "Students and recent grads"];
-  const kinds: [Post["kind"], string][] = rec ? [["job", "Job posting"]] : [["announce", "Announcement"], ["job", "Job posting"], ["group", "Group invite"], ["talk", "Discussion"]];
+  // Mirrors can_post() in 0004_posts.sql: everyone can start discussions and "looking for people" posts;
+  // opportunities and announcements are for alumni and official accounts. Audience is everyone or your own kind.
+  const stu = a.role === "student";
+  const own = stu ? "student" : "alumni";
+  const aud = [
+    audienceLabel("all"),
+    audienceLabel(own),
+    ...(a.role === "official" ? [audienceLabel("student")] : []),
+    ...a.cities.map((c) => audienceLabel(stu ? "all" : "alumni", c.name)),
+  ];
+  const kinds: [Post["kind"], string][] = stu
+    ? [["talk", "Discussion"], ["group", "Looking for people"]]
+    : [["announce", "Announcement"], ["job", "Opportunity"], ["group", "Looking for people"], ["talk", "Discussion"]];
   const [kind, setKind] = useState<Post["kind"]>(kinds[0][0]);
   const [to, setTo] = useState(aud[0]);
   const [item, setItem] = useState("");
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
-  const [biz, setBiz] = useState(rec);
   const n = a.reach(to);
 
   return (
@@ -138,10 +148,10 @@ function ComposeModal() {
         className="composer"
         onSubmit={(e) => {
           e.preventDefault();
-          a.publish({ kind, aud: to, item: item || undefined, title: title.trim(), body: body.trim(), biz });
+          a.publish({ kind, aud: to, item: item || undefined, title: title.trim(), body: body.trim() });
         }}
       >
-        <h2 style={{ fontSize: 22 }}>{rec ? "Post a role" : "New post"}</h2>
+        <h2 style={{ fontSize: 22 }}>New post</h2>
         <label>Type
           <select className="field" value={kind} onChange={(e) => setKind(e.target.value as Post["kind"])}>
             {kinds.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
@@ -164,11 +174,8 @@ function ComposeModal() {
         <label>Message
           <textarea required value={body} onChange={(e) => setBody(e.target.value)} placeholder="Keep it casual. Applicants will message you, not upload a resume." />
         </label>
-        <label className="row">
-          <input type="checkbox" checked={biz} onChange={(e) => setBiz(e.target.checked)} /> Route replies to my Business inbox
-        </label>
         <div className="card banner" style={{ margin: 0 }}>
-          <span className="sm">Will notify {n.toLocaleString()} {to === "Students and recent grads" ? "students" : "alumni"} by push and email.</span>
+          <span className="sm">Will notify {n.toLocaleString()} people by push and email.</span>
         </div>
         <button className="btn" style={{ alignSelf: "flex-start" }}>Send to all</button>
       </form>

@@ -2,10 +2,18 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import * as A from "@/app/actions";
+import { connect as connectTo } from "@/app/actions/connections";
+import { rsvp as rsvpTo } from "@/app/actions/events";
+import { createGroup, joinGroup } from "@/app/actions/groups";
+import { markNotificationsRead, markThreadRead, sendMessage, startThread } from "@/app/actions/inbox";
+import { createPost } from "@/app/actions/posts";
+import { saveProfile } from "@/app/actions/profile";
+import { parseAudience, toNotif } from "@/lib/compat";
 import { miles } from "@/lib/geo";
+import type { NotificationRow } from "@/lib/models";
 import { createClient } from "@/lib/supabase/client";
 import type { Box, City, Item, Notif, Person, Post, Role, Snapshot } from "@/lib/types";
+import { slugify, type PostKind } from "@/lib/vocab";
 
 export type Modal = { t: "item"; id: string } | { t: "notifs" } | { t: "person"; id: string } | { t: "compose" } | null;
 export type Toast = { id: number; msg: string; label?: string; fn?: () => void };
@@ -48,11 +56,10 @@ type Ctx = Data & {
   rsvp: (it: Item, s: "going" | "maybe" | "none") => void;
   join: (it: Item) => Promise<void>;
   startInterest: (interest: string) => Promise<void>;
-  openThread: (pid: string, biz?: boolean, pre?: string) => Promise<void>;
+  openThread: (pid: string, pre?: string) => Promise<void>;
   openGroupChat: (itemId: string) => void;
   openNotif: (n: Notif) => void;
   send: (text: string) => void;
-  moveThread: (b: "primary" | "business") => void;
   readThread: (id: string) => void;
   like: (id: string) => void;
   liked: string[];
@@ -64,7 +71,7 @@ type Ctx = Data & {
   reach: (aud: string) => number;
 };
 
-export type NewPost = { kind: Post["kind"]; aud: string; item?: string; title: string; body: string; biz: boolean };
+export type NewPost = { kind: Post["kind"]; aud: string; item?: string; title: string; body: string };
 
 const C = createContext<Ctx | null>(null);
 export const useApp = () => {
@@ -73,7 +80,8 @@ export const useApp = () => {
   return c;
 };
 
-const AUTHOR_FOR_DEMO: Record<Role, string> = { student: "me", alumni: "aisha", recruiter: "sam" };
+const AUTHOR_FOR_DEMO: Record<Role, string> = { student: "me", alumni: "aisha", official: "ar" };
+const DB_POST_KIND: Record<Post["kind"], PostKind> = { announce: "announcement", job: "opportunity", talk: "discussion", group: "lfg" };
 const rid = (p: string) => `${p}${Date.now().toString(36)}${Math.floor(Math.random() * 999)}`;
 
 export function AppProvider({ snap, children }: { snap: Snapshot; children: ReactNode }) {
@@ -158,12 +166,9 @@ export function AppProvider({ snap, children }: { snap: Snapshot; children: Reac
         }));
       })
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications" }, (p) => {
-        const n = p.new as { profile_id: string; id: number | string; title: string; body: string; icon: Notif["ic"]; thread_id?: string; item_id?: string; go?: string };
+        const n = p.new as NotificationRow;
         if (n.profile_id !== data.me.id) return;
-        upd((d) => ({
-          ...d,
-          notifs: [{ id: String(n.id), t: n.title, s: n.body, new: true, ic: n.icon, th: n.thread_id ?? undefined, ref: n.item_id ?? undefined, go: n.go ?? undefined }, ...d.notifs],
-        }));
+        upd((d) => ({ ...d, notifs: [toNotif(n), ...d.notifs] }));
       })
       .subscribe();
     return () => {
@@ -187,7 +192,7 @@ export function AppProvider({ snap, children }: { snap: Snapshot; children: Reac
       notify(`You are going to ${it.title}`, `${it.when}. We will remind you the day before.`, { ref: it.id, ic: "cal" });
       toast("You are going. Reminder set.");
     }
-    A.respond(it.id, s).then(failed);
+    rsvpTo(it.id, s).then(failed);
   };
 
   const ensureGroupThread = (it: Item, tid: string) =>
@@ -216,8 +221,8 @@ export function AppProvider({ snap, children }: { snap: Snapshot; children: Reac
     upd((d) => ({ ...d, joined: [...d.joined, it.id], items: d.items.map((x) => (x.id === it.id ? { ...x, n: x.n + 1 } : x)) }));
     ensureGroupThread(it, `tg-${it.id}`);
     toast(`Joined ${it.title}`, "Open chat", () => openGroupChat(it.id));
-    const r = await A.joinGroup(it.id);
-    if (r.ok && r.data) ensureGroupThread(it, r.data as string);
+    const r = await joinGroup(it.id);
+    if (r.ok && r.data) ensureGroupThread(it, r.data);
     else failed(r);
   };
 
@@ -242,23 +247,23 @@ export function AppProvider({ snap, children }: { snap: Snapshot; children: Reac
     toast(`Started ${ng.title}. Invite sent to alumni near you.`, "Open chat", () => openGroupChat(ng.id));
     upd((d) => ({ ...d, joined: [...d.joined, ng.id] }));
     ensureGroupThread({ ...ng, n: 0 }, `tg-${ng.id}`);
-    const r = await A.createGroup({ id: ng.id, city: home, title: ng.title, tag: key, lat: ng.lat, lng: ng.lng });
-    if (r.ok && r.data) ensureGroupThread(ng, r.data as string);
+    const r = await createGroup({ id: ng.id, name: ng.title, topic: slugify(interest), city: home, lat: ng.lat, lng: ng.lng });
+    if (r.ok && r.data?.threadId) ensureGroupThread(ng, r.data.threadId);
     else failed(r);
   };
 
-  const openThread: Ctx["openThread"] = async (pid, biz, pre) => {
+  const openThread: Ctx["openThread"] = async (pid, pre) => {
     const p = peopleBy.get(pid);
     if (!p) return;
     let t = data.threads.find((x) => x.pid === pid);
     if (!t) {
       let id = rid("t");
       if (live) {
-        const r = await A.startThread(pid, biz ? "business" : "primary");
-        if (!r.ok || !r.data) return failed(r as never);
-        id = r.data as string;
+        const r = await startThread(pid);
+        if (!r.ok || !r.data) return failed(r);
+        id = r.data;
       }
-      t = { id, pid, box: biz ? "business" : "primary", name: p.name, sub: `${p.yr ? `’${String(p.yr).slice(2)} · ` : ""}${p.co}`, unread: 0, msgs: [] };
+      t = { id, pid, box: "primary", name: p.name, sub: `${p.yr ? `’${String(p.yr).slice(2)} · ` : ""}${p.co}`, unread: 0, msgs: [] };
       const nt = t;
       upd((d) => ({ ...d, threads: d.threads.some((x) => x.id === nt.id) ? d.threads : [nt, ...d.threads] }));
     }
@@ -271,7 +276,7 @@ export function AppProvider({ snap, children }: { snap: Snapshot; children: Reac
 
   const readThread = (id: string) => {
     upd((d) => ({ ...d, threads: d.threads.map((t) => (t.id === id ? { ...t, unread: 0 } : t)) }));
-    A.markThreadRead(id);
+    markThreadRead(id);
   };
 
   const send = (text: string) => {
@@ -282,7 +287,7 @@ export function AppProvider({ snap, children }: { snap: Snapshot; children: Reac
       const cur = d.threads.find((x) => x.id === t.id)!;
       return { ...d, threads: [{ ...cur, msgs: [...cur.msgs, { f: "me", t: body }] }, ...d.threads.filter((x) => x.id !== t.id)] };
     });
-    A.sendMessage(t.id, body).then(failed);
+    sendMessage(t.id, body).then(failed);
     if (!live) {
       // Demo mode has no one on the other end, so fake a reply.
       setTimeout(() => {
@@ -297,7 +302,7 @@ export function AppProvider({ snap, children }: { snap: Snapshot; children: Reac
                     {
                       f: "them",
                       who: x.box === "groups" ? "Aisha" : undefined,
-                      t: x.box === "business" ? "Thanks for reaching out. Can you send two lines on what you have built so far?" : x.box === "groups" ? "Sounds good, see you there." : "Happy to chat. How does Thursday evening look?",
+                      t: x.box === "groups" ? "Sounds good, see you there." : "Happy to chat. How does Thursday evening look?",
                     },
                   ],
                 }
@@ -308,67 +313,62 @@ export function AppProvider({ snap, children }: { snap: Snapshot; children: Reac
     }
   };
 
-  const moveThread: Ctx["moveThread"] = (b) => {
-    if (!active) return;
-    upd((d) => ({ ...d, threads: d.threads.map((t) => (t.id === active ? { ...t, box: b } : t)) }));
-    setBox(b);
-    toast(`Moved to ${b === "business" ? "Business" : "Primary"} inbox`);
-    A.setThreadBox(active, b).then(failed);
-  };
-
   const like = (id: string) => setLiked((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]));
 
-  const connect = (pid: string) => {
-    upd((d) => ({ ...d, conn: [...new Set([...d.conn, pid])] }));
-    const p = peopleBy.get(pid);
-    toast(`Connected with ${p?.name.split(" ")[0] ?? "them"}`, "Say hi", () => openThread(pid, role === "recruiter"));
-    A.connect(pid).then(failed);
+  // Connections are mutual: this sends a request, or accepts theirs if they already asked.
+  const connect = async (pid: string) => {
+    const first = peopleBy.get(pid)?.name.split(" ")[0] ?? "them";
+    const r = live ? await connectTo(pid) : ({ ok: true, data: "accepted" } as const);
+    if (!r.ok) return failed(r);
+    if (r.data === "accepted") {
+      upd((d) => ({ ...d, conn: [...new Set([...d.conn, pid])] }));
+      toast(`Connected with ${first}`, "Say hi", () => openThread(pid));
+    } else toast(`Request sent to ${first}`);
   };
 
+  const STUDENT_REACH = 420;
   const reach = (aud: string) => {
-    if (aud === "All alumni") return data.cities.reduce((a, c) => a + c.alumni, 0);
-    if (aud.startsWith("Alumni in")) return data.cities.find((c) => aud.endsWith(c.name))?.alumni ?? 0;
-    return 420;
+    const { audience, city: code } = parseAudience(aud, data.cities);
+    const alumni = code ? (data.cities.find((c) => c.code === code)?.alumni ?? 0) : data.cities.reduce((a, c) => a + c.alumni, 0);
+    return audience === "student" ? STUDENT_REACH : audience === "alumni" ? alumni : alumni + STUDENT_REACH;
   };
 
   const publish: Ctx["publish"] = async (p) => {
     const n = reach(p.aud);
-    const rec = role === "recruiter";
-    const by = live ? data.me.id : AUTHOR_FOR_DEMO[role];
-    const co = live ? data.me.co : rec ? "Brightloop" : "Northwind Labs";
+    const { audience, city: audCity } = parseAudience(p.aud, data.cities);
+    const job = p.kind === "job";
+    const co = live ? data.me.co : role === "official" ? "Georgia Tech" : "Northwind Labs";
+    const attached = p.item ? itemBy.get(p.item) : undefined;
     const post: Post = {
       id: rid("p"),
-      by,
+      by: live ? data.me.id : AUTHOR_FOR_DEMO[role],
       kind: p.kind,
       title: p.title,
       body: p.body,
-      aud: `Sent to ${p.aud.replace(/^(All|Alumni|Students)/, (m) => m.toLowerCase())}`,
+      aud: p.aud,
       time: "now",
       likes: 0,
-      biz: p.biz,
-      loc: city(data.me.city || home).name,
-      co,
-      jt: p.kind === "job" ? "Internship" : undefined,
+      loc: job ? city(audCity ?? (data.me.city || home)).name : undefined,
+      co: job ? co : undefined,
+      jt: job ? "Internship" : undefined,
       item: p.item,
     };
     upd((d) => ({ ...d, posts: [post, ...d.posts] }));
     notify(`Your post went out to ${n.toLocaleString()}`, p.title, { go: "feed", ic: "send" });
     setModal(null);
     router.push("/feed");
-    toast(`Sent to ${n.toLocaleString()} ${p.aud === "Students and recent grads" ? "students" : "alumni"} by push and email`);
-    const cityCode = p.aud.startsWith("Alumni in") ? data.cities.find((c) => p.aud.endsWith(c.name))?.code ?? null : null;
-    const r = await A.createPost({
-      kind: p.kind,
+    toast(`Sent to ${n.toLocaleString()} people by push and email`);
+    const r = await createPost({
+      kind: DB_POST_KIND[p.kind],
       title: p.title,
       body: p.body,
-      audLabel: post.aud,
-      audKind: p.aud === "Students and recent grads" ? "students" : p.aud === "All alumni" || cityCode ? "alumni" : "all",
-      audCity: cityCode,
-      biz: p.biz,
-      jobType: post.jt,
-      loc: post.loc,
-      company: co,
-      itemId: p.item,
+      audience,
+      city: audCity ?? (job ? data.me.city || null : null),
+      // groupId would make the post members-only, so an attached group is shared via its topic instead.
+      eventId: attached?.kind === "event" ? attached.id : undefined,
+      oppType: job ? "internship" : undefined,
+      company: job ? co : undefined,
+      activity: p.kind === "group" && attached ? attached.tag : undefined,
     });
     failed(r);
   };
@@ -376,18 +376,18 @@ export function AppProvider({ snap, children }: { snap: Snapshot; children: Reac
   const toggleInterest = (i: string) => {
     const next = data.me.int.includes(i) ? data.me.int.filter((x) => x !== i) : [...data.me.int, i];
     upd((d) => ({ ...d, me: { ...d.me, int: next } }));
-    A.saveProfile({ interests: next });
+    saveProfile({ interests: next.map(slugify) });
   };
   const toggleAvail = (k: string) => {
     const cur = data.me.avail ?? ["Tue-eve", "Thu-eve", "Sat-am"];
     const next = cur.includes(k) ? cur.filter((x) => x !== k) : [...cur, k];
     upd((d) => ({ ...d, me: { ...d.me, avail: next } }));
-    A.saveProfile({ availability: next });
+    saveProfile({ availability: next });
   };
 
   const readNotifs = () => {
     upd((d) => ({ ...d, notifs: d.notifs.map((n) => ({ ...n, new: false })) }));
-    A.markNotifsRead();
+    markNotificationsRead();
   };
 
   const openNotif = (n: Notif) => {
@@ -450,7 +450,6 @@ export function AppProvider({ snap, children }: { snap: Snapshot; children: Reac
     openGroupChat,
     openNotif,
     send,
-    moveThread,
     readThread,
     like,
     liked,

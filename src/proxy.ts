@@ -2,6 +2,9 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { isLive, supabaseEnv } from "@/lib/supabase/env";
 
+/** Paths (and everything under them) reachable without a session. /api/cron authenticates with CRON_SECRET instead. */
+const OPEN = ["/login", "/auth", "/api/cron"];
+
 // Next 16 "proxy" (formerly middleware): keeps the Supabase session fresh and gates the app behind login.
 export async function proxy(request: NextRequest) {
   if (!isLive()) return NextResponse.next();
@@ -21,8 +24,7 @@ export async function proxy(request: NextRequest) {
 
   const { data } = await supabase.auth.getUser();
   const path = request.nextUrl.pathname;
-  const open = path.startsWith("/login") || path.startsWith("/auth");
-  if (!data.user && !open) {
+  if (!data.user && !OPEN.some((p) => path === p || path.startsWith(`${p}/`))) {
     const to = request.nextUrl.clone();
     to.pathname = "/login";
     to.search = "";
