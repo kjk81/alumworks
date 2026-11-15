@@ -16,6 +16,7 @@ export type ImportedEvent = {
 };
 
 const MAX_OCCURRENCES = 26;
+const MAX_SCAN = 20_000;
 const URL_RE = /https?:\/\/[^\s<>"']+/;
 
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
@@ -62,7 +63,9 @@ export function parseIcs(text: string, window: { from?: Date; to?: Date } = {}):
       continue;
     }
     const it = ev.iterator();
-    for (let n = 0, t = it.next(); t && n < MAX_OCCURRENCES; t = it.next()) {
+    // Bound total iterations too: a hostile RRULE (FREQ=SECONDLY from an old DTSTART) would otherwise spin through
+    // millions of past occurrences synchronously and block the whole sync.
+    for (let n = 0, scanned = 0, t = it.next(); t && n < MAX_OCCURRENCES && scanned < MAX_SCAN; t = it.next(), scanned++) {
       const start = t.toJSDate();
       if (start > to) break;
       if (start < from) continue;

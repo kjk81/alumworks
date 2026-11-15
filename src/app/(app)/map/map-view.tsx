@@ -1,10 +1,11 @@
 "use client";
 
-import { Map as MapGL, NavigationControl, setWorkerUrl, type GeoJSONSource, type Map as MLMap, type MapLayerMouseEvent } from "maplibre-gl";
+import { GeolocateControl, Map as MapGL, NavigationControl, setWorkerUrl, type GeoJSONSource, type Map as MLMap, type MapLayerMouseEvent } from "maplibre-gl";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { pinsIn } from "@/app/(app)/reads";
 import type { CityStats, Pin } from "@/lib/models";
+import { streetViewUrl } from "@/lib/geo";
 import { whenLine } from "@/lib/ui";
 
 // Turbopack cannot bundle the module worker, so it is copied to /public/maplibre by `npm run copy:map`.
@@ -34,6 +35,8 @@ export function MapView({ cities, home }: { cities: CityStats[]; home: { lon: nu
   const [zoom, setZoom] = useState(9);
   const [state, setState] = useState<"loading" | "ok" | "error">("loading");
   const [sel, setSel] = useState<string | null>(null);
+  const [sat, setSat] = useState(false);
+  const [locErr, setLocErr] = useState<string | null>(null);
   const kindsRef = useRef(kinds);
   const seq = useRef(0);
 
@@ -57,6 +60,10 @@ export function MapView({ cities, home }: { cities: CityStats[]; home: { lon: nu
     const m = new MapGL({ container: el.current, style: STYLE, center: [home.lon, home.lat], zoom: 9, attributionControl: { compact: true } });
     map.current = m;
     m.addControl(new NavigationControl({ showCompass: false }), "top-right");
+    const geo = new GeolocateControl({ positionOptions: { enableHighAccuracy: true }, fitBoundsOptions: { maxZoom: 14 }, showAccuracyCircle: false });
+    geo.on("error", (e) => setLocErr(e.code === 1 ? "Location is blocked. Allow it in your browser to centre the map on you." : "Couldn’t find your location."));
+    geo.on("geolocate", () => setLocErr(null));
+    m.addControl(geo, "top-right");
     let t: ReturnType<typeof setTimeout>;
     m.on("moveend", () => { clearTimeout(t); t = setTimeout(load, 180); });
     m.on("zoom", () => setZoom(m.getZoom()));
@@ -66,6 +73,10 @@ export function MapView({ cities, home }: { cities: CityStats[]; home: { lon: nu
         data: fc(cities.map((c) => ({ type: "Feature", geometry: { type: "Point", coordinates: [c.lon, c.lat] }, properties: { code: c.code, n: c.alumni + c.students, text: `${c.name} · ${c.alumni + c.students}` } }))),
       });
       m.addSource("pins", { type: "geojson", data: fc([]) });
+      m.addSource("sat", { type: "raster", tileSize: 256, maxzoom: 19, tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"], attribution: "Imagery © Esri" });
+      // Satellite sits under the labels so street names stay readable.
+      const firstLabel = m.getStyle().layers.find((l) => l.type === "symbol")?.id;
+      m.addLayer({ id: "sat", type: "raster", source: "sat", layout: { visibility: "none" } }, firstLabel);
       m.addLayer({ id: "city", type: "circle", source: "cities", maxzoom: CITY_ZOOM, paint: { "circle-color": "#EAAA00", "circle-stroke-color": "#151515", "circle-stroke-width": 2, "circle-radius": ["+", 6, ["*", 0.5, ["sqrt", ["get", "n"]]]] } });
       m.addLayer({ id: "city-label", type: "symbol", source: "cities", maxzoom: CITY_ZOOM, layout: { "text-field": ["get", "text"], "text-font": FONT, "text-size": 12, "text-offset": [0, 1.8], "text-anchor": "top" }, paint: { "text-color": "#151515", "text-halo-color": "#fff", "text-halo-width": 1.5 } });
       m.addLayer({ id: "pin", type: "circle", source: "pins", minzoom: CITY_ZOOM, paint: { "circle-radius": ["case", ["get", "sel"], 11, 7], "circle-color": ["get", "color"], "circle-stroke-color": ["case", ["get", "sel"], "#EAAA00", "#fff"], "circle-stroke-width": ["case", ["get", "sel"], 4, 2] } });
@@ -101,6 +112,11 @@ export function MapView({ cities, home }: { cities: CityStats[]; home: { lon: nu
     src?.setData(fc(pins.map((p) => ({ type: "Feature", geometry: { type: "Point", coordinates: [p.lng, p.lat] }, properties: { id: p.id, title: p.title, color: COLOR[p.kind], sel: p.id === sel } }))));
   }, [pins, sel]);
 
+  useEffect(() => {
+    const m = map.current;
+    if (m?.getLayer("sat")) m.setLayoutProperty("sat", "visibility", sat ? "visible" : "none");
+  }, [sat, state]);
+
   const focus = (p: Pin) => {
     setSel(p.id);
     map.current?.easeTo({ center: [p.lng, p.lat], zoom: Math.max(map.current.getZoom(), 12), duration: 600 });
@@ -119,7 +135,9 @@ export function MapView({ cities, home }: { cities: CityStats[]; home: { lon: nu
               <span className="dot" style={{ background: COLOR[k] }} aria-hidden /> {LABEL[k]}
             </button>
           ))}
+          <button type="button" className={`chip ${sat ? "on" : ""}`} aria-pressed={sat} onClick={() => setSat((v) => !v)}>Satellite</button>
         </div>
+        {locErr && <p className="alert sm" style={{ marginTop: 10 }}>{locErr}</p>}
         {zoomedOut ? (
           <>
             <p className="sm muted" style={{ margin: "14px 0 6px" }}>Pick a city to see what’s happening there.</p>
@@ -143,6 +161,9 @@ export function MapView({ cities, home }: { cities: CityStats[]; home: { lon: nu
                 <div style={{ minWidth: 0 }}>
                   <Link href={href(p)} className="nm">{p.title}</Link>
                   <div className="xs muted">{sub(p, cities)}</div>
+                  {sel === p.id && (
+                    <a className="xs" href={streetViewUrl(p.lat, p.lng)} target="_blank" rel="noopener noreferrer">Street View ↗</a>
+                  )}
                 </div>
               </div>
             ))}

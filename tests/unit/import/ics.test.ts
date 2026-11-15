@@ -167,3 +167,15 @@ describe("parseIcs: recurring events", () => {
     expect(parseIcs(ics([orphan]), win)).toEqual([]);
   });
 });
+
+describe("parseIcs: hostile recurrence", () => {
+  it("returns quickly for a SECONDLY rule that starts years before the window", () => {
+    const text = [
+      "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//t//EN", "BEGIN:VEVENT", "UID:dos", "SUMMARY:x",
+      "DTSTART:20200101T000000Z", "RRULE:FREQ=SECONDLY", "END:VEVENT", "END:VCALENDAR",
+    ].join("\r\n");
+    const t = Date.now();
+    parseIcs(text, win);
+    expect(Date.now() - t).toBeLessThan(2000);
+  });
+});

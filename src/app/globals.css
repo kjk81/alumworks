@@ -267,7 +267,7 @@ dialog.sheet[open] { animation: sheet-in 0.35s var(--ease); }
 .auth { min-height: 100dvh; display: grid; grid-template-rows: auto auto 1fr; }
 button.link { background: none; border: 0; padding: 0; font: inherit; color: var(--ink); cursor: pointer; }
 button.link:disabled { color: var(--muted); cursor: default; }
-.seg { display: inline-flex; border: 1.5px solid var(--ink); border-radius: var(--radius); overflow: hidden; align-self: start; }
+.seg { display: inline-flex; border: 1.5px solid var(--ink); border-radius: var(--radius); overflow: hidden; align-self: start; justify-self: start; width: fit-content; }
 .seg button { height: 38px; padding: 0 18px; background: var(--bg); border: 0; font-family: var(--display); font-weight: 700; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; padding-top: 2px; }
 .seg button + button { border-left: 1.5px solid var(--ink); }
 .seg button[aria-pressed="true"] { background: var(--ink); color: var(--gold); }
