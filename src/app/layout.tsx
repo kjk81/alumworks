@@ -1,20 +1,20 @@
 import type { Metadata, Viewport } from "next";
-import { Bricolage_Grotesque, DM_Sans } from "next/font/google";
+import { Josefin_Sans, Work_Sans } from "next/font/google";
 import "./globals.css";
 
-const fd = Bricolage_Grotesque({ variable: "--font-fd", subsets: ["latin"], weight: ["500", "700"] });
-const fb = DM_Sans({ variable: "--font-fb", subsets: ["latin"], weight: ["400", "500", "700"] });
+const display = Josefin_Sans({ variable: "--font-display", subsets: ["latin"], weight: ["600", "700"] });
+const body = Work_Sans({ variable: "--font-body", subsets: ["latin"], weight: ["400", "500", "600", "700"] });
 
 export const metadata: Metadata = {
-  title: "Swarm: the alumni network",
-  description: "Find your people after graduation. Alumni groups, events on a map, a real directory and instant chats.",
+  title: { default: "Swarm", template: "%s · Swarm" },
+  description: "The Georgia Tech network: find Jackets by company, city and interest, answer opportunities from alumni, and show up together.",
 };
 
-export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#EAAA00" };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${fd.variable} ${fb.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`${display.variable} ${body.variable}`}>
       <body>{children}</body>
     </html>
   );

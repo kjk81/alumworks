@@ -234,6 +234,9 @@ export type GroupRec = Pick<GroupRow, "id" | "name" | "description" | "topic" | 
   reasons: string[];
 };
 
+/** join_groups(): how many were joined, and why the rest failed (already-a-member is neither). */
+export type JoinGroupsResult = { joined: number; failed: { group_id: string; error: string }[] };
+
 export type EventRec = Pick<EventRow, "id" | "title" | "starts_at" | "city" | "lat" | "lng" | "group_id" | "tags" | "going_count"> & {
   score: number;
   reasons: string[];

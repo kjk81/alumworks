@@ -160,7 +160,7 @@ describe("series_propagate", () => {
   it.each([
     [{ weekday: 4 }, { dow: 4, t: "18:30" }],
     [{ start_time: "07:00" }, { dow: 2, t: "07:00" }],
-  ])("a schedule change %j drops empty future occurrences, keeps RSVP'd ones and re-materializes", async (patch, next) => {
+  ])("a schedule change %j drops empty future occurrences, moves RSVP'd ones to the new slot and re-materializes", async (patch, next) => {
     const host = await w.alumni();
     const sid = await makeSeries(host);
     const old = await occurrences(sid);
@@ -169,10 +169,62 @@ describe("series_propagate", () => {
     await maybe.rpc("rsvp", { p_event: old[3].id, p_status: "maybe" });
     expect(await host.update("event_series", patch, { id: sid })).toHaveLength(1);
     const occ = await occurrences(sid);
-    expect(occ.filter((o) => o.dow === 2 && o.t === "18:30").map((o) => o.id)).toEqual([old[1].id, old[3].id]);
-    const fresh = occ.filter((o) => o.dow === next.dow && o.t === next.t);
-    expect(fresh).toHaveLength(await expectedWeekly("America/New_York", next.dow, next.t));
-    expect(occ).toHaveLength(fresh.length + 2);
+    expect(occ.filter((o) => o.dow === 2 && o.t === "18:30")).toEqual([]);
+    expect(occ).toHaveLength(await expectedWeekly("America/New_York", next.dow, next.t));
+    for (const o of occ) expect(o).toMatchObject({ dow: next.dow, t: next.t });
+    const moved = occ.filter((o) => o.id === old[1].id || o.id === old[3].id);
+    expect(moved.map((o) => o.id)).toEqual([old[1].id, old[3].id]);
+    // Same Sunday-start week as before.
+    for (const [i, o] of [old[1], old[3]].entries()) expect(dayGaps([o.d, moved[i].d])[0]).toBe(next.dow - 2);
+    expect(await w.admin.select("event_attendees", { event_id: old[1].id })).toMatchObject([{ profile_id: goer.id, status: "going" }]);
+  });
+
+  it("tells attendees of a moved occurrence where it went, but not the host", async () => {
+    const host = await w.alumni();
+    const sid = await makeSeries(host);
+    const [, target] = await occurrences(sid);
+    const goer = await w.student();
+    await host.rpc("rsvp", { p_event: target.id, p_status: "going" });
+    await goer.rpc("rsvp", { p_event: target.id, p_status: "maybe" });
+    await host.update("event_series", { weekday: 4, start_time: "08:00" }, { id: sid });
+    const [n] = await goer.notifications({ type: "event_moved" });
+    expect(n).toMatchObject({ title: "Weekly moved to Thu 8:00 AM", event_id: target.id, body: "Your RSVP still stands." });
+    expect(await host.notifications({ type: "event_moved" })).toHaveLength(0);
+  });
+
+  it("cancels an RSVP'd occurrence whose new slot is past the end date, and tells attendees", async () => {
+    const host = await w.alumni();
+    const sid = await makeSeries(host);
+    const old = await occurrences(sid);
+    const last = old[old.length - 1];
+    const goer = await w.student();
+    await goer.rpc("rsvp", { p_event: last.id, p_status: "going" });
+    await host.update("event_series", { until: old[old.length - 2].d }, { id: sid });
+    expect((await w.admin.one("events", { id: last.id }))?.cancelled_at).not.toBeNull();
+    const [n] = await goer.notifications({ type: "event_cancelled" });
+    expect(n).toMatchObject({ event_id: last.id });
+    expect(n.title).toMatch(/^Weekly on Tue 6:30 PM was cancelled$/);
+  });
+
+  it("cancels an RSVP'd occurrence whose new slot has already passed", async () => {
+    const host = await w.alumni();
+    const sid = await makeSeries(host);
+    const [first] = await occurrences(sid);
+    const goer = await w.student();
+    await goer.rpc("rsvp", { p_event: first.id, p_status: "going" });
+    // A slot one second ago, in the first occurrence's own week.
+    const [{ dow, t }] = await w.admin.sql<{ dow: number; t: string }>(
+      `select extract(dow from (now() - interval '1 second') at time zone 'America/New_York')::int dow,
+              to_char((now() - interval '1 second') at time zone 'America/New_York', 'HH24:MI:SS') t`,
+    );
+    const [{ same_week }] = await w.admin.sql<{ same_week: boolean }>(
+      `select date_trunc('week', ($1::date + 1)) = date_trunc('week', ((now() at time zone 'America/New_York')::date + 1)) same_week`,
+      [first.d],
+    );
+    if (!same_week) return; // the first occurrence is in next week; nothing in its week is in the past
+    await host.update("event_series", { weekday: dow, start_time: t }, { id: sid });
+    expect((await w.admin.one("events", { id: first.id }))?.cancelled_at).not.toBeNull();
+    expect(await goer.notifications({ type: "event_cancelled" })).toHaveLength(1);
   });
 
   it("a plain edit keeps occurrences and their RSVPs", async () => {

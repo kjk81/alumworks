@@ -19,11 +19,19 @@ describe("proxy: login gate", () => {
     expect(createServerClient).not.toHaveBeenCalled();
   });
 
-  it.each(["/", "/feed", "/directory?q=robotics", "/onboarding", "/api/other", "/loginx", "/authors", "/api/cronjob"])(
-    "sends a signed-out visitor on %s to /login, dropping the query",
+  it.each(["/", "/feed"])("sends a signed-out visitor on %s to plain /login", async (path) => {
+    asPersona("signedOut");
+    expect(getRedirectUrl(await proxy(req(path)))).toBe("https://swarm.test/login");
+  });
+
+  it.each(["/people?q=robotics", "/invite/tok123", "/onboarding", "/api/other", "/loginx", "/authors", "/api/cronjob"])(
+    "sends a signed-out visitor on %s to /login with ?next= so they land back there",
     async (path) => {
       asPersona("signedOut");
-      expect(getRedirectUrl(await proxy(req(path)))).toBe("https://swarm.test/login");
+      const to = new URL(getRedirectUrl(await proxy(req(path)))!);
+      expect(to.origin + to.pathname).toBe("https://swarm.test/login");
+      expect([...to.searchParams.keys()]).toEqual(["next"]);
+      expect(to.searchParams.get("next")).toBe(path);
     },
   );
 

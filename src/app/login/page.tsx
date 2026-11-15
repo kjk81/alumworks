@@ -1,8 +1,15 @@
 "use client";
 
 import { useState } from "react";
+import { AuthFrame } from "@/components/app/auth-frame";
 import { createClient } from "@/lib/supabase/client";
 import { isLive } from "@/lib/supabase/env";
+
+/** Only same-site paths, so ?next= can't bounce people to another site. */
+const safeNext = () => {
+  const n = new URLSearchParams(location.search).get("next") ?? "";
+  return /^\/(?!\/)/.test(n) ? n : "";
+};
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
@@ -10,6 +17,12 @@ export default function LoginPage() {
   const [mode, setMode] = useState<"in" | "up">("up");
   const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
   const [err, setErr] = useState("");
+
+  const go = () => {
+    const next = safeNext();
+    if (next) sessionStorage.setItem("swarm-next", next);
+    location.href = next || "/feed";
+  };
 
   // Password sign-in/sign-up. With "Confirm email" off in Supabase this sends no email, so there is no rate limit.
   async function pw(e: React.FormEvent) {
@@ -25,16 +38,17 @@ export default function LoginPage() {
     } else if (!data.session) {
       setErr("Account created, but Supabase still wants email confirmation. Turn off Confirm email.");
       setState("idle");
-    } else location.href = "/feed";
+    } else go();
   }
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
+  async function magic() {
     setErr("");
     setState("sending");
+    const next = safeNext();
+    if (next) sessionStorage.setItem("swarm-next", next);
     const { error } = await createClient().auth.signInWithOtp({
       email: email.trim(),
-      options: { emailRedirectTo: `${location.origin}/auth/callback` },
+      options: { emailRedirectTo: `${location.origin}/auth/callback${next ? `?next=${encodeURIComponent(next)}` : ""}` },
     });
     if (error) {
       setErr(error.message);
@@ -43,36 +57,35 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="login">
-      <div className="card">
-        <div className="logo" style={{ marginBottom: 16 }}>S</div>
-        <h1 style={{ fontSize: 28 }}>Swarm</h1>
-        <p className="muted">The Georgia Tech alumni network. Create an account with your email and a password. Students use their @gatech.edu address.</p>
-        {!isLive() ? (
-          <p className="sm">Demo mode: no Supabase keys are set, so there is nothing to sign in to. <a href="/feed" className="linkbtn">Open the demo</a></p>
-        ) : state === "sent" ? (
-          <p>Check <b>{email}</b> for your sign-in link.</p>
-        ) : (
-          <>
-            <form onSubmit={pw} className="composer" style={{ padding: 0 }}>
-              <label>Email
-                <input className="field" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@gatech.edu" autoFocus />
-              </label>
-              <label>Password
-                <input className="field" type="password" required minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 6 characters" autoComplete={mode === "up" ? "new-password" : "current-password"} />
-              </label>
-              {err && <p className="sm" role="alert" style={{ color: "var(--accent)" }}>{err}</p>}
-              <button className="btn" disabled={state === "sending"}>{state === "sending" ? "One sec…" : mode === "up" ? "Create account" : "Sign in"}</button>
-            </form>
-            <p className="sm muted" style={{ marginTop: 12 }}>
-              {mode === "up" ? "Already have an account?" : "New here?"}{" "}
-              <button type="button" className="linkbtn" onClick={() => { setMode(mode === "up" ? "in" : "up"); setErr(""); }}>{mode === "up" ? "Sign in" : "Create account"}</button>
-              {" · "}
-              <button type="button" className="linkbtn" onClick={submit} disabled={!email}>Email me a link instead</button>
-            </p>
-          </>
-        )}
-      </div>
-    </div>
+    <AuthFrame>
+      <h1 className="h1">{mode === "up" ? "Join the network" : "Welcome back"}</h1>
+      <p className="muted" style={{ margin: "6px 0 20px" }}>
+        Georgia Tech students and alumni: find people worth knowing, then go meet them. Students sign up with an @gatech.edu address.
+      </p>
+      {!isLive() ? (
+        <p className="sm">Demo mode: no Supabase keys are set, so there is nothing to sign in to. <a href="/feed" className="u">Look around the demo</a></p>
+      ) : state === "sent" ? (
+        <p>Check <b>{email}</b> for your sign-in link.</p>
+      ) : (
+        <>
+          <form onSubmit={pw} className="form">
+            <label className="fl">Email
+              <input className="field" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@gatech.edu" autoFocus autoComplete="email" />
+            </label>
+            <label className="fl">Password
+              <input className="field" type="password" required minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 6 characters" autoComplete={mode === "up" ? "new-password" : "current-password"} />
+            </label>
+            {err && <p className="sm alert" role="alert">{err}</p>}
+            <button className="btn" disabled={state === "sending"}>{state === "sending" ? "One sec…" : mode === "up" ? "Create account" : "Sign in"}</button>
+          </form>
+          <p className="sm muted" style={{ marginTop: 14 }}>
+            {mode === "up" ? "Already have an account?" : "New here?"}{" "}
+            <button type="button" className="u link" onClick={() => { setMode(mode === "up" ? "in" : "up"); setErr(""); }}>{mode === "up" ? "Sign in" : "Create an account"}</button>
+            {" · "}
+            <button type="button" className="u link" onClick={magic} disabled={!email || state === "sending"}>Email me a link instead</button>
+          </p>
+        </>
+      )}
+    </AuthFrame>
   );
 }

@@ -1,100 +1,91 @@
-"use client";
+import { Bell, CalendarDays, Mail, Send, Users } from "lucide-react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { ConnectButton, InviteResponse, MarkAllRead } from "@/components/app/controls";
+import { Avatar, Empty } from "@/components/app/kit";
+import { myThreads, notifications, pendingInvites } from "@/lib/queries/inbox";
+import { connectionRequests, getMe } from "@/lib/queries/people";
+import { ago, notifHref, one, whenLine, type SearchParams } from "@/lib/ui";
+import { InboxTabs, ThreadList } from "./parts";
 
-import { useEffect, useRef, useState } from "react";
-import { useApp } from "@/components/store";
-import { Avatar, Icon } from "@/components/ui";
+export const metadata: Metadata = { title: "Inbox" };
 
-export default function InboxPage() {
-  const a = useApp();
-  const [sort, setSort] = useState("recent");
-  const [msg, setMsgLocal] = useState("");
-  const endRef = useRef<HTMLDivElement>(null);
+const ICON = { mail: Mail, cal: CalendarDays, users: Users, send: Send, bell: Bell };
 
-  let th = a.threads.filter((t) => t.box === a.box);
-  if (sort === "unread") th = [...th].sort((x, y) => y.unread - x.unread);
-  else if (sort === "name") th = [...th].sort((x, y) => x.name.localeCompare(y.name));
-  const act = a.threads.find((t) => t.id === a.active);
-  const cnt = (b: string) => a.threads.filter((t) => t.box === b && t.unread).length;
+type Invite = Awaited<ReturnType<typeof pendingInvites>>[number] & {
+  inviter: { id: string; name: string; avatar_url: string | null } | null;
+  event: { id: string; title: string; starts_at: string; city: string | null } | null;
+  group: { id: string; name: string; member_count: number } | null;
+};
+type Req = { requester: string; created_at: string; profile: { id: string; name: string; headline: string; company: string; avatar_url: string | null; kind: string } };
 
-  const { draft, setDraft, readThread } = a;
-  useEffect(() => {
-    if (draft) { setMsgLocal(draft); setDraft(""); }
-  }, [draft, setDraft]);
-  useEffect(() => {
-    if (act && act.unread) readThread(act.id);
-  }, [act, readThread]);
-  useEffect(() => {
-    endRef.current?.scrollIntoView({ block: "end" });
-  }, [act?.msgs.length, act?.id]);
+export default async function InboxPage({ searchParams }: { searchParams: SearchParams }) {
+  const tab = one((await searchParams).tab) ?? "messages";
+  const [me, threads, notifs, invites, requests] = await Promise.all([
+    getMe(), myThreads(), notifications(60), pendingInvites() as Promise<Invite[]>, connectionRequests() as Promise<Req[]>,
+  ]);
+  const fresh = notifs.filter((n) => n.is_new).length;
+  const counts = { messages: threads.filter((t) => t.unread).length, notifications: fresh, invites: invites.length, requests: requests.length };
+
+  let body: React.ReactNode;
+  if (tab === "notifications") {
+    body = (
+      <section className="panel" style={{ padding: 0 }}>
+        <div className="row" style={{ justifyContent: "space-between", padding: "12px 16px", borderBottom: "1px solid var(--line)" }}>
+          <span className="sm muted num">{fresh ? `${fresh} new` : "All caught up"}</span>
+          <MarkAllRead disabled={!fresh} />
+        </div>
+        {notifs.length ? notifs.map((n) => {
+          const Icon = ICON[n.icon] ?? Bell;
+          return (
+            <Link key={n.id} href={notifHref(n)} className={`notif ${n.is_new ? "new" : ""}`}>
+              <span className="ic" aria-hidden><Icon size={16} /></span>
+              <span style={{ minWidth: 0 }}><b>{n.title}</b>{n.body && <span className="sm muted" style={{ display: "block" }}>{n.body}</span>}</span>
+              <span className="xs muted num">{ago(n.created_at)}</span>
+            </Link>
+          );
+        }) : <Empty title="No notifications">Invites, RSVPs, replies and connection requests land here.</Empty>}
+      </section>
+    );
+  } else if (tab === "invites") {
+    body = invites.length ? invites.map((i) => (
+      <div key={i.id} className="person">
+        <Avatar p={i.inviter ?? { name: "?" }} size={40} />
+        <div className="who">
+          <div className="nm">
+            {i.inviter?.name ?? "Someone"} invited you to{" "}
+            {i.event ? <Link className="u" href={`/events/${i.event.id}`}>{i.event.title}</Link> : i.group ? <Link className="u" href={`/groups/${i.group.id}`}>{i.group.name}</Link> : "something"}
+          </div>
+          <div className="sub">{i.event ? whenLine(i.event.starts_at) : i.group ? `${i.group.member_count} members` : ""}{i.message && ` · “${i.message}”`}</div>
+        </div>
+        <InviteResponse inviteId={i.id} />
+      </div>
+    )) : <Empty title="No pending invites">When someone invites you to an event or group, accept it here.</Empty>;
+  } else if (tab === "requests") {
+    body = requests.length ? requests.map((r) => (
+      <div key={r.requester} className="person">
+        <Avatar p={r.profile} size={40} />
+        <div className="who">
+          <div className="nm"><Link href={`/people/${r.profile.id}`}>{r.profile.name}</Link> wants to connect</div>
+          <div className="sub">{[r.profile.headline, r.profile.company, ago(r.created_at)].filter(Boolean).join(" · ")}</div>
+        </div>
+        <ConnectButton id={r.profile.id} status="pending_in" small />
+      </div>
+    )) : <Empty title="No connection requests">Find people worth meeting in the <Link className="u" href="/people">directory</Link>.</Empty>;
+  }
 
   return (
-    <div className={`card dm ${act ? "has" : ""}`}>
-      <div className="lst">
-        <div className="tabs">
-          {([["primary", "Primary"], ["groups", "Groups"]] as const).map(([k, l]) => (
-            <button key={k} className={`chip ${a.box === k ? "on" : ""}`} onClick={() => a.setBox(k)}>
-              {l}{cnt(k) ? ` · ${cnt(k)}` : ""}
-            </button>
-          ))}
+    <main className="page">
+      <h1 className="h1" style={{ marginBottom: 12 }}>Inbox</h1>
+      <InboxTabs tab={tab} counts={counts} />
+      {tab === "messages" ? (
+        <div className="inbox">
+          <ThreadList threads={threads} me={me?.id ?? null} />
+          <div className="convo empty-convo"><p className="muted">Pick a conversation.</p></div>
         </div>
-        <div className="tabs" style={{ paddingTop: 0 }}>
-          <select className="field" value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort inbox" style={{ width: "100%" }}>
-            <option value="recent">Sort: most recent</option>
-            <option value="unread">Sort: unread first</option>
-            <option value="name">Sort: name</option>
-          </select>
-        </div>
-        <div className="th">
-          {th.map((t) => (
-            <button key={t.id} className={`trow ${a.active === t.id ? "on" : ""}`} onClick={() => a.setActive(t.id)}>
-              <Avatar name={t.name} size={40} />
-              <div className="l">
-                <div><b>{t.name}</b></div>
-                <div className="muted sm">{t.msgs[t.msgs.length - 1]?.t ?? "No messages yet"}</div>
-              </div>
-              {t.unread > 0 && <span className="unread" />}
-            </button>
-          ))}
-          {th.length === 0 && <div className="empty">Nothing in this inbox.</div>}
-        </div>
-      </div>
-      <div className="chat">
-        {act ? (
-          <>
-            <header>
-              <button className="iconbtn back" onClick={() => a.setActive(null)} aria-label="Back"><Icon n="x" s={16} /></button>
-              <Avatar name={act.name} size={40} />
-              <div>
-                <b>{act.name}</b>
-                <div className="muted sm">{act.sub}</div>
-              </div>
-              {act.box === "groups" && <span className="tag" style={{ marginLeft: "auto" }}>Group chat</span>}
-            </header>
-            <div className="msgs">
-              {act.msgs.map((m, i) => (
-                <div key={i} className={`bubble ${m.f === "me" ? "me" : ""}`}>
-                  {m.who && <small>{m.who}</small>}
-                  {m.t}
-                </div>
-              ))}
-              <div ref={endRef} />
-            </div>
-            <form
-              className="send"
-              onSubmit={(e) => {
-                e.preventDefault();
-                a.send(msg);
-                setMsgLocal("");
-              }}
-            >
-              <input value={msg} onChange={(e) => setMsgLocal(e.target.value)} placeholder="Write a message" autoComplete="off" aria-label="Message" autoFocus />
-              <button className="btn" aria-label="Send"><Icon n="send" s={16} /></button>
-            </form>
-          </>
-        ) : (
-          <div className="empty">Pick a conversation. Group and event chats live under Groups.</div>
-        )}
-      </div>
-    </div>
+      ) : (
+        <div style={{ maxWidth: 760, marginTop: 14 }}>{body}</div>
+      )}
+    </main>
   );
 }

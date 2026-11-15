@@ -4,20 +4,16 @@ import { createAdminClient } from "@/lib/server/admin";
 
 export const maxDuration = 60;
 
-// Scheduled work: sync external calendars, roll recurring meetups forward, send "happening soon" nudges.
+/** Stop starting new calendar syncs after this long, so the run finishes inside maxDuration. */
+const SYNC_BUDGET_MS = 45_000;
+
+// Daily calendar sync. The database jobs (recurring meetups, "happening soon" nudges) run hourly in pg_cron: supabase/cron.sql.
 // Vercel Cron sends `Authorization: Bearer $CRON_SECRET` when CRON_SECRET is set on the project.
 export async function GET(request: NextRequest) {
   const secret = process.env.CRON_SECRET;
   if (!secret || request.headers.get("authorization") !== `Bearer ${secret}`) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
-  const admin = createAdminClient();
-  const calendars = await syncAllCalendars(admin);
-  const series = await admin.rpc("materialize_all_series");
-  const soon = await admin.rpc("notify_happening_soon");
-  return Response.json({
-    calendars,
-    occurrencesCreated: series.data ?? 0,
-    errors: [series.error?.message, soon.error?.message].filter(Boolean),
-  });
+  const { results, error } = await syncAllCalendars(createAdminClient(), { deadline: Date.now() + SYNC_BUDGET_MS });
+  return Response.json({ calendars: results, errors: error ? [error] : [] });
 }

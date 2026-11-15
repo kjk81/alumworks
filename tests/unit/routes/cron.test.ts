@@ -34,28 +34,23 @@ describe("GET /api/cron: auth", () => {
 });
 
 describe("GET /api/cron: work", () => {
-  it("syncs calendars, then materializes series, then sends happening-soon nudges", async () => {
+  it("syncs calendars only; the database jobs run in pg_cron", async () => {
     vi.stubEnv("CRON_SECRET", "s3cret");
     const admin = withAdmin()
-      .onTable("external_calendars", (q) => (q.action === "select" ? ok([{ id: "c1", url: "https://cal.example/a.ics", city: "ATL", group_id: null }]) : undefined))
-      .onRpc("materialize_all_series", ok(12))
-      .onRpc("notify_happening_soon", ok(null));
+      .onTable("external_calendars", (q) => (q.action === "select" ? ok([{ id: "c1", url: "https://cal.example/a.ics", city: "ATL", group_id: null }]) : undefined));
     stubFetch({ "https://cal.example/a.ics": { body: ics([]) } });
     const res = await cron("Bearer s3cret");
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ calendars: [{ id: "c1", imported: 0, cancelled: 0 }], occurrencesCreated: 12, errors: [] });
-    const t = admin.timeline();
-    expect(t.indexOf("select:external_calendars")).toBeLessThan(t.indexOf("rpc:materialize_all_series"));
-    expect(t.indexOf("rpc:materialize_all_series")).toBeLessThan(t.indexOf("rpc:notify_happening_soon"));
+    expect(await res.json()).toEqual({ calendars: [{ id: "c1", imported: 0, cancelled: 0 }], errors: [] });
+    expect(admin.timeline().filter((t) => t.startsWith("rpc:"))).toEqual([]);
   });
 
-  it("reports step errors without failing the run, and still runs later steps", async () => {
+  it("reports a failed calendar query without failing the run", async () => {
     vi.stubEnv("CRON_SECRET", "s3cret");
-    const admin = withAdmin().failRpc("materialize_all_series", "deadlock detected").failRpc("notify_happening_soon", "timeout");
+    withAdmin().onTable("external_calendars", fail("timeout"));
     const res = await cron("Bearer s3cret");
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ calendars: [], occurrencesCreated: 0, errors: ["deadlock detected", "timeout"] });
-    expect(admin.rpcCalls("notify_happening_soon")).toHaveLength(1);
+    expect(await res.json()).toEqual({ calendars: [], errors: ["timeout"] });
   });
 
   it("passes per-calendar failures through in `calendars`", async () => {
@@ -69,7 +64,7 @@ describe("GET /api/cron: work", () => {
 
   it("the sync step reads only active calendars", async () => {
     vi.stubEnv("CRON_SECRET", "s3cret");
-    const admin = withAdmin().onTable("external_calendars", fail("permission denied"));
+    const admin = withAdmin();
     expect((await (await cron("Bearer s3cret")).json()).calendars).toEqual([]);
     expect(admin.queries("external_calendars", "select")[0].filters).toEqual([{ op: "eq", args: ["active", true] }]);
   });

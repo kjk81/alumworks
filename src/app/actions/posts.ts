@@ -1,6 +1,7 @@
 "use server";
 
 import { check, run } from "@/lib/server/action";
+import { requireHttps } from "@/lib/url";
 import type { Audience, OppType, PostKind, Reaction } from "@/lib/vocab";
 
 export type NewPost = {
@@ -32,7 +33,7 @@ export async function createPost(p: NewPost) {
         .insert({
           author_id: me, kind: p.kind, title: p.title, body: p.body ?? "", audience: p.audience ?? "all", city: p.city ?? null,
           group_id: p.groupId ?? null, event_id: p.eventId ?? null, opp_type: p.oppType ?? null, company: p.company ?? null,
-          location_text: p.locationText ?? null, remote: p.remote ?? false, apply_url: p.applyUrl ?? null,
+          location_text: p.locationText ?? null, remote: p.remote ?? false, apply_url: requireHttps(p.applyUrl, "Apply link"),
           expires_at: p.expiresAt ?? null, activity: p.activity ?? null, happens_at: p.happensAt ?? null,
         })
         .select("id")
@@ -42,8 +43,13 @@ export async function createPost(p: NewPost) {
   });
 }
 
+/** Deletes return no error when RLS filters the row out, so an empty result means "not yours" (or already gone). */
+const deleted = (rows: unknown[] | null, message: string) => {
+  if (!rows?.length) throw new Error(message);
+};
+
 export async function deletePost(postId: string) {
-  return run(async (sb) => check(await sb.from("posts").delete().eq("id", postId)));
+  return run(async (sb) => deleted(check(await sb.from("posts").delete().eq("id", postId).select("id")), "Post not found, or it isn't yours"));
 }
 
 /** like / "I'm in" / interested. Pass on=false to undo. */
@@ -64,5 +70,7 @@ export async function comment(postId: string, body: string, parentId?: number) {
 }
 
 export async function deleteComment(commentId: number) {
-  return run(async (sb) => check(await sb.from("post_comments").delete().eq("id", commentId)));
+  return run(async (sb) =>
+    deleted(check(await sb.from("post_comments").delete().eq("id", commentId).select("id")), "Comment not found, or it isn't yours"),
+  );
 }

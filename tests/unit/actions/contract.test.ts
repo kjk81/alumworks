@@ -43,8 +43,8 @@ const REGISTRY: Record<string, Entry> = {
   "profile.completeOnboarding": {
     call: () => profile.completeOnboarding(["i3", "i35"]),
     target: { rpc: "join_groups", args: { p_groups: ["i3", "i35"] } },
-    respond: ok(2),
-    data: 2,
+    respond: ok({ joined: 1, failed: [{ group_id: "i35", error: "This group is invite-only" }] }),
+    data: { joined: 1, failed: [{ group_id: "i35", error: "This group is invite-only" }] },
   },
   // ---------- connections ----------
   "connections.connect": { call: () => connections.connect("priya"), target: { rpc: "connect", args: { p_other: "priya" } }, respond: ok("pending"), data: "pending" },
@@ -74,7 +74,12 @@ const REGISTRY: Record<string, Entry> = {
     setup: ({ sb }) => sb.onTable("threads", ok({ id: "tg-i3" })),
     data: "tg-i3",
   },
-  "groups.joinGroups": { call: () => groups.joinGroups(["i3"]), target: { rpc: "join_groups", args: { p_groups: ["i3"] } }, respond: ok(1), data: 1 },
+  "groups.joinGroups": {
+    call: () => groups.joinGroups(["i3"]),
+    target: { rpc: "join_groups", args: { p_groups: ["i3"] } },
+    respond: ok({ joined: 1, failed: [] }),
+    data: { joined: 1, failed: [] },
+  },
   "groups.leaveGroup": { call: () => groups.leaveGroup("i3"), target: { rpc: "leave_group", args: { p_group: "i3" } } },
   "groups.setMemberRole": {
     call: () => groups.setMemberRole("i3", "ben", "admin"),
@@ -115,6 +120,7 @@ const REGISTRY: Record<string, Entry> = {
   "events.cancelEvent": {
     call: () => events.cancelEvent("i0"),
     target: { table: "events", action: "update", payload: { cancelled_at: any }, filters: [{ op: "eq", args: ["id", "i0"] }] },
+    respond: ok([{ id: "i0" }]),
   },
   // ---------- posts ----------
   "posts.createPost": {
@@ -130,7 +136,11 @@ const REGISTRY: Record<string, Entry> = {
     respond: ok({ id: "post-new" }),
     data: "post-new",
   },
-  "posts.deletePost": { call: () => posts.deletePost("p4"), target: { table: "posts", action: "delete", filters: [{ op: "eq", args: ["id", "p4"] }] } },
+  "posts.deletePost": {
+    call: () => posts.deletePost("p4"),
+    target: { table: "posts", action: "delete", filters: [{ op: "eq", args: ["id", "p4"] }] },
+    respond: ok([{ id: "p4" }]),
+  },
   "posts.react": {
     call: () => posts.react("p4", "like"),
     target: { table: "post_reactions", action: "upsert", payload: { post_id: "p4", profile_id: "$me", kind: "like" } },
@@ -141,7 +151,11 @@ const REGISTRY: Record<string, Entry> = {
     respond: ok({ id: 7 }),
     data: 7,
   },
-  "posts.deleteComment": { call: () => posts.deleteComment(7), target: { table: "post_comments", action: "delete", filters: [{ op: "eq", args: ["id", 7] }] } },
+  "posts.deleteComment": {
+    call: () => posts.deleteComment(7),
+    target: { table: "post_comments", action: "delete", filters: [{ op: "eq", args: ["id", 7] }] },
+    respond: ok([{ id: 7 }]),
+  },
   // ---------- invites ----------
   "invites.sendInvites": {
     call: () => invites.sendInvites({ eventId: "i0" }, ["s1", "s2"], "Come!"),

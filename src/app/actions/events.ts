@@ -1,6 +1,7 @@
 "use server";
 
 import { check, run } from "@/lib/server/action";
+import { requireHttps } from "@/lib/url";
 import type { Audience, EventVisibility, RsvpStatus } from "@/lib/vocab";
 
 type Place = { venueName?: string; address?: string; city?: string | null; lat?: number; lng?: number };
@@ -25,7 +26,7 @@ export async function createEvent(e: NewEvent) {
       await sb.rpc("create_event", {
         p_title: e.title, p_starts_at: e.startsAt, p_ends_at: e.endsAt ?? null, p_description: e.description ?? "", ...place(e),
         p_group_id: e.groupId ?? null, p_audience: e.audience ?? "all", p_visibility: e.visibility ?? "public",
-        p_capacity: e.capacity ?? null, p_tags: e.tags ?? [], p_cover_url: e.coverUrl ?? null,
+        p_capacity: e.capacity ?? null, p_tags: e.tags ?? [], p_cover_url: requireHttps(e.coverUrl, "Cover image"),
       }),
     ) as string,
   );
@@ -60,6 +61,10 @@ export async function rsvp(eventId: string, status: RsvpStatus) {
   return run(async (sb) => check(await sb.rpc("rsvp", { p_event: eventId, p_status: status })) as RsvpStatus);
 }
 
+/** Host or group owner/admin only. RLS hides other events, so "not found" and "not allowed" look the same. */
 export async function cancelEvent(eventId: string) {
-  return run(async (sb) => check(await sb.from("events").update({ cancelled_at: new Date().toISOString() }).eq("id", eventId)));
+  return run(async (sb) => {
+    const rows = check(await sb.from("events").update({ cancelled_at: new Date().toISOString() }).eq("id", eventId).select("id")) as unknown[] | null;
+    if (!rows?.length) throw new Error("Event not found, or you can't cancel it");
+  });
 }

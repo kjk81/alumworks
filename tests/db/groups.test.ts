@@ -109,7 +109,7 @@ describe("join_group", () => {
 });
 
 describe("join_groups", () => {
-  it("joins what it can and counts only new joins", async () => {
+  it("joins what it can, counts only new joins, and reports why the rest failed", async () => {
     const owner = await w.alumni();
     const [open1, open2, already, inviteOnly, alumniOnly] = [
       await makeGroup(owner), await makeGroup(owner), await makeGroup(owner),
@@ -117,15 +117,27 @@ describe("join_groups", () => {
     ];
     const s = await w.student();
     await join(s, already);
-    expect(await s.rpc("join_groups", { p_groups: [open1, open2, already, inviteOnly, alumniOnly, "nope"] })).toBe(2);
+    expect(await s.rpc("join_groups", { p_groups: [open1, open2, already, inviteOnly, alumniOnly, "nope"] })).toEqual({
+      joined: 2,
+      failed: [
+        { group_id: inviteOnly, error: "This group is invite-only" },
+        { group_id: alumniOnly, error: "This group is for alumni only" },
+        { group_id: "nope", error: "Unknown group" },
+      ],
+    });
     const mine = (await w.admin.select("group_members", { profile_id: s.id })).map((r) => r.group_id).sort();
     expect(mine).toEqual([open1, open2, already].sort());
   });
 
-  it("returns 0 for an empty or null list", async () => {
+  it("returns nothing joined for an empty or null list", async () => {
     const s = await w.student();
-    expect(await s.rpc("join_groups", { p_groups: [] })).toBe(0);
-    expect(await s.rpc("join_groups", { p_groups: null })).toBe(0);
+    expect(await s.rpc("join_groups", { p_groups: [] })).toEqual({ joined: 0, failed: [] });
+    expect(await s.rpc("join_groups", { p_groups: null })).toEqual({ joined: 0, failed: [] });
+  });
+
+  it("raises No profile instead of reporting it per group", async () => {
+    const g = await makeGroup(await w.alumni());
+    await expect((await w.user()).rpc("join_groups", { p_groups: [g] })).rejects.toThrow("No profile");
   });
 });
 

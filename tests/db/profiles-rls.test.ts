@@ -27,13 +27,25 @@ describe("profiles RLS", () => {
     ["availability", ["Sat-am"], ["Sat-am"]],
     ["prompts", json([{ q: "Ask me about", a: "Robots" }]), [{ q: "Ask me about", a: "Robots" }]],
     ["hometown", "Macon", "Macon"],
-    ["socials", json({ linkedin: "ada" }), { linkedin: "ada" }],
+    ["socials", json({ linkedin: "https://linkedin.com/in/ada" }), { linkedin: "https://linkedin.com/in/ada" }],
     ["discoverable", false, false],
   ])("lets you edit your own %s", async (col, value, stored) => {
     const a = await w.alumni();
     const rows = await a.update("profiles", { [col]: value }, { id: a.id });
     expect(rows).toHaveLength(1);
     expect(rows[0][col]).toEqual(stored);
+  });
+
+  it.each([
+    ["avatar_url", "http://x.test/a.png", "profiles_avatar_url_https"],
+    ["avatar_url", "javascript:alert(1)", "profiles_avatar_url_https"],
+    ["avatar_url", "https://", "profiles_avatar_url_https"],
+    ["socials", json({ linkedin: "ada" }), "profiles_socials_https"],
+    ["socials", json({ x: "javascript:alert(1)" }), "profiles_socials_https"],
+    ["socials", json({ x: 1 }), "profiles_socials_https"],
+  ])("rejects a non-https %s (%s)", async (col, value, constraint) => {
+    const a = await w.alumni();
+    await expect(a.update("profiles", { [col]: value }, { id: a.id })).rejects.toThrow(constraint);
   });
 
   it("lets you set onboarded_at", async () => {

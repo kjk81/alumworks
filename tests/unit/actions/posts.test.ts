@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { comment, createPost, react } from "@/app/actions/posts";
+import { comment, createPost, deleteComment, deletePost, react } from "@/app/actions/posts";
 import { ok } from "../../support/fake-supabase";
 import { asPersona } from "../../support/personas";
 
@@ -31,6 +31,25 @@ describe("createPost", () => {
     const { sb, me } = asPersona("student");
     await createPost({ kind: "discussion", title: "t", author_id: "someone-else" } as never);
     expect(sb.queries("posts", "insert")[0].payload).toMatchObject({ author_id: me });
+  });
+
+  it("rejects a non-https apply link before inserting", async () => {
+    const { sb } = asPersona("alumni");
+    expect(await createPost({ kind: "opportunity", title: "t", oppType: "internship", applyUrl: "javascript:alert(1)" })).toEqual({
+      ok: false, error: "Apply link must be an https:// link",
+    });
+    expect(sb.queries("posts")).toHaveLength(0);
+  });
+});
+
+describe("deletePost / deleteComment", () => {
+  it.each([
+    ["deletePost", () => deletePost("p4"), "posts", "Post not found, or it isn't yours"],
+    ["deleteComment", () => deleteComment(7), "post_comments", "Comment not found, or it isn't yours"],
+  ] as const)("%s errors when nothing was deleted", async (_l, call, table, error) => {
+    const { sb } = asPersona("student");
+    sb.onTable(table, ok([]));
+    expect(await call()).toEqual({ ok: false, error });
   });
 });
 
