@@ -6,6 +6,7 @@ import type { OppType, PostKind } from "@/lib/vocab";
 export type PostFilters = {
   kinds?: PostKind[];
   groupId?: string; // a group's board; omit for the main feed (no group posts)
+  authorId?: string; // one person's posts, including group posts you can see
   oppTypes?: OppType[];
   city?: string;
   q?: string;
@@ -17,7 +18,8 @@ export type PostFilters = {
 export function listPosts(f: PostFilters = {}) {
   return read(async (sb) => {
     let q = sb.from("posts").select("*").order("created_at", { ascending: false }).limit(f.limit ?? 30);
-    q = f.groupId ? q.eq("group_id", f.groupId) : q.is("group_id", null);
+    if (f.authorId) q = q.eq("author_id", f.authorId);
+    else q = f.groupId ? q.eq("group_id", f.groupId) : q.is("group_id", null);
     if (f.kinds?.length) q = q.in("kind", f.kinds);
     if (f.oppTypes?.length) q = q.in("opp_type", f.oppTypes);
     if (f.city) q = q.eq("city", f.city);

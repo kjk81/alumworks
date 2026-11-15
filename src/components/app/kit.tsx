@@ -32,9 +32,42 @@ export function Name({ p, link = true }: { p: Pick<ProfileRow, "id" | "name" | "
 export const roleLine = (p: { job_title?: string; company?: string; headline?: string; major?: string; kind?: string }) =>
   [p.job_title, p.company].filter(Boolean).join(", ") || p.headline || p.major || "";
 
-/** The signature: filled seats are people who hopped on; your seat lands in gold. */
+const SHORT_MAJOR: Record<string, string> = { "Computer Science": "CS", "Computer Engineering": "CmpE", "Electrical Engineering": "EE" };
+
+/** "CS" for Computer Science, initials for other multi-word majors. */
+export const majorShort = (m?: string | null) => {
+  if (!m) return "";
+  if (SHORT_MAJOR[m]) return SHORT_MAJOR[m];
+  const words = m.split(/\s+/).filter((w) => !/^(of|and|&|the|in)$/i.test(w));
+  return words.length > 1 ? words.map((w) => w[0]!.toUpperCase()).join("") : m;
+};
+
+/** "’25 | CS" */
+export const yearMajor = (p: { grad_year?: number | null; major?: string | null; company?: string | null }) =>
+  [classYear(p.grad_year), majorShort(p.major) || p.company].filter(Boolean).join(" | ");
+
+/** Overlapping faces with a "+N" pill for the rest. */
+export function Faces({ faces, total, size = "sm", max = 4 }: { faces: Who[]; total: number; size?: "sm" | "md" | "lg"; max?: number }) {
+  const shown = faces.slice(0, max);
+  const rest = Math.max(0, total - shown.length);
+  if (!total) return null;
+  return (
+    <span className={`seats ${size}`} aria-label={`${total} ${total === 1 ? "person" : "people"}`}>
+      {shown.map((f, i) => (
+        <span key={i} className="seat" title={f.name}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {f.avatar_url ? <img src={f.avatar_url} alt="" /> : initials(f.name)}
+        </span>
+      ))}
+      {Array.from({ length: Math.min(max, total) - shown.length }, (_, i) => <span key={`f${i}`} className="seat" />)}
+      {rest > 0 && <span className="seat more num">+{rest}</span>}
+    </span>
+  );
+}
+
+/** Filled seats are people who hopped on; your seat lands first. */
 export function Seats({ faces = [], count, me = false, max = 5 }: { faces?: Who[]; count: number; me?: boolean; max?: number }) {
-  if (!count && !me) return <span className="seats"><span className="seat empty" /><span className="seat-count muted">No one yet. Be the first.</span></span>;
+  if (!count && !me) return <span className="seats"><span className="seat vacant" /><span className="seat-count muted">No one yet. Be the first.</span></span>;
   const shown = faces.slice(0, max);
   const filler = Math.max(0, Math.min(max, count) - shown.length - (me ? 1 : 0));
   const empties = Math.max(0, Math.min(2, max - shown.length - filler - (me ? 1 : 0)));
@@ -48,7 +81,7 @@ export function Seats({ faces = [], count, me = false, max = 5 }: { faces?: Who[
         </span>
       ))}
       {Array.from({ length: filler }, (_, i) => <span key={`f${i}`} className="seat" />)}
-      {Array.from({ length: empties }, (_, i) => <span key={`e${i}`} className="seat empty" />)}
+      {Array.from({ length: empties }, (_, i) => <span key={`e${i}`} className="seat vacant" />)}
       <span className="seat-count num">{count} in</span>
     </span>
   );

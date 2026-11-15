@@ -59,6 +59,27 @@ export function getEvent(id: string) {
   }, null as EventDetail | null);
 }
 
+/** Upcoming events someone is going to that you can see, soonest first. */
+export function eventsAttending(profileId: string, limit = 12) {
+  return read(async (sb) => {
+    const rows = check(
+      await sb.from("event_attendees").select("status, event:events!inner(*)").eq("profile_id", profileId).eq("status", "going")
+        .gte("event.starts_at", new Date(Date.now() - 3 * 3600e3).toISOString()).limit(limit),
+    ) as unknown as { status: "going"; event: EventRow }[];
+    return rows.map((r) => r.event).sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+  }, [] as EventRow[]);
+}
+
+/** Group names by id, for "hosted by" lines. */
+export function groupNames(ids: (string | null)[]) {
+  return read(async (sb) => {
+    const uniq = [...new Set(ids.filter(Boolean))] as string[];
+    if (!uniq.length) return {} as Record<string, string>;
+    const rows = check(await sb.from("groups").select("id,name").in("id", uniq)) as { id: string; name: string }[];
+    return Object.fromEntries(rows.map((g) => [g.id, g.name]));
+  }, {} as Record<string, string>);
+}
+
 /** Events you're going to / maybe going to, soonest first. */
 export function myEvents() {
   return read(async (sb) => {

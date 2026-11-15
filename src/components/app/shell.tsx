@@ -1,26 +1,27 @@
 "use client";
 
-import { Bell, Briefcase, CalendarDays, LogOut, Map as MapIcon, MessageSquare, Newspaper, Search, Users, UsersRound } from "lucide-react";
+import { Bell, LogOut, MessageSquare } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { createClient, subscribeAsUser } from "@/lib/supabase/client";
 import { isLive } from "@/lib/supabase/env";
-import { Avatar } from "./kit";
-
-const NAV = [
-  { href: "/feed", label: "Feed", icon: Newspaper },
-  { href: "/people", label: "People", icon: Users },
-  { href: "/opportunities", label: "Opportunities", icon: Briefcase, short: "Jobs" },
-  { href: "/groups", label: "Groups", icon: UsersRound },
-  { href: "/events", label: "Events", icon: CalendarDays },
-  { href: "/map", label: "Map", icon: MapIcon },
-  { href: "/inbox", label: "Inbox", icon: MessageSquare },
-];
+import { EventsIcon, HomeIcon, PeopleIcon, PinIcon, ProfileIcon } from "./nav-icons";
 
 type Me = { id: string; name: string; avatar_url: string | null; kind: string } | null;
 
-export function Shell({ me, unreadThreads, newNotifs, children }: { me: Me; unreadThreads: number; newNotifs: number; children: React.ReactNode }) {
+const subscribeMinute = (cb: () => void) => {
+  const id = setInterval(cb, 15_000);
+  return () => clearInterval(id);
+};
+
+/** Wall clock for the header; renders nothing on the server so hydration never disagrees. */
+function Clock({ tz }: { tz: string }) {
+  const now = useSyncExternalStore(subscribeMinute, () => new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit" }).format(new Date()), () => "");
+  return <span className="t num">{now}</span>;
+}
+
+export function Shell({ me, place, unreadThreads, newNotifs, children }: { me: Me; place: { name: string; tz: string }; unreadThreads: number; newNotifs: number; children: React.ReactNode }) {
   const path = usePathname();
   const router = useRouter();
 
@@ -42,47 +43,51 @@ export function Shell({ me, unreadThreads, newNotifs, children }: { me: Me; unre
     router.refresh();
   };
 
+  const profileHref = me ? `/people/${me.id}` : "/me";
+  const nav = [
+    { href: "/feed", label: "Home", icon: HomeIcon, match: ["/feed", "/posts", "/groups", "/opportunities", "/search"] },
+    { href: "/events", label: "Events", icon: EventsIcon, match: ["/events", "/map"] },
+    { href: "/people", label: "People", icon: PeopleIcon, match: ["/people"], exclude: me ? `/people/${me.id}` : undefined },
+    { href: profileHref, label: "Profile", icon: ProfileIcon, match: [profileHref, "/me"] },
+  ];
+
   return (
     <>
       <header className="top">
         <div className="top-in">
-          <Link href="/feed" className="mark" aria-label="Swarm home">SWARM</Link>
+          <Link href="/feed" className="mark" aria-label="Swarm home">Swarm</Link>
           <nav className="nav" aria-label="Main">
-            {NAV.map(({ href, label, icon: Icon, short }) => {
-              const on = path === href || path.startsWith(`${href}/`);
+            {nav.map(({ href, label, icon: Icon, match, exclude }) => {
+              const on = path !== exclude && match.some((m) => path === m || path.startsWith(`${m}/`));
               return (
-                <Link key={href} href={href} aria-current={on ? "page" : undefined}>
-                  <Icon size={17} strokeWidth={2} aria-hidden />
-                  <span className={`txt-opt ${short ? "lbl-full" : ""}`}>{label}</span>
-                  {short && <span className="lbl-short">{short}</span>}
-                  {href === "/inbox" && unreadThreads > 0 && <span className="count num">{unreadThreads}</span>}
+                <Link key={label} href={href} aria-current={on ? "page" : undefined}>
+                  <Icon />
+                  <span>{label}</span>
                 </Link>
               );
             })}
           </nav>
-          <form action="/search" className="top-search" role="search">
-            <Search size={16} aria-hidden />
-            <input name="q" placeholder="Search people, companies, groups" aria-label="Search Swarm" />
-          </form>
           <div className="top-me">
+            <span className="where">
+              <PinIcon />
+              <span><span className="city">{place.name} </span><span aria-hidden>| </span><Clock tz={place.tz} /></span>
+            </span>
+            <Link href="/inbox" className="icon-btn" aria-label={`Messages${unreadThreads ? `, ${unreadThreads} unread` : ""}`}>
+              <MessageSquare size={18} strokeWidth={2} />
+              {unreadThreads > 0 && <span className="dot num">{unreadThreads > 9 ? "9+" : unreadThreads}</span>}
+            </Link>
             <Link href="/inbox?tab=notifications" className="icon-btn" aria-label={`Notifications${newNotifs ? `, ${newNotifs} new` : ""}`}>
-              <Bell size={19} />
+              <Bell size={18} strokeWidth={2} />
               {newNotifs > 0 && <span className="dot num">{newNotifs > 9 ? "9+" : newNotifs}</span>}
             </Link>
-            {me && (
-              <Link href={`/people/${me.id}`} aria-label="Your profile">
-                <Avatar p={me} size={34} />
-              </Link>
-            )}
             {me && isLive() && (
               <button type="button" className="icon-btn" onClick={signOut} aria-label="Sign out" title="Sign out">
-                <LogOut size={18} />
+                <LogOut size={17} strokeWidth={2} />
               </button>
             )}
           </div>
         </div>
       </header>
-      <div className="pin" />
       {children}
     </>
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import { Heart, MessageCircle, Send, Star, Trash2 } from "lucide-react";
+import { Heart, MessageSquare, Plus, Send, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -11,9 +11,9 @@ import type { Reaction } from "@/lib/vocab";
 import { useAct } from "./act";
 import { Seats } from "./kit";
 
-type Props = { post: PostRow; mine: Reaction[]; isAuthor: boolean; authorFirst: string; detail?: boolean };
+type Props = { post: PostRow; mine: Reaction[]; isAuthor: boolean; authorFirst: string; detail?: boolean; stamp?: string };
 
-export function PostActions({ post, mine, isAuthor, authorFirst, detail }: Props) {
+export function PostActions({ post, mine, isAuthor, authorFirst, detail, stamp }: Props) {
   const { act, pending } = useAct();
   const router = useRouter();
   const [on, setOn] = useState(() => new Set(mine));
@@ -44,34 +44,36 @@ export function PostActions({ post, mine, isAuthor, authorFirst, detail }: Props
   const message = () => act(() => startThread(post.author_id, post.id), { refresh: false, then: (id) => id && router.push(`/inbox/${id}`) });
 
   return (
-    <div className="acts">
+    <>
       {post.kind === "lfg" && (
-        <>
+        <div className="acts">
           <Seats count={counts.in} me={on.has("in")} />
           <span className="grow" />
           <button className={`btn sm ${on.has("in") ? "on" : ""}`} onClick={() => toggle("in")} aria-pressed={on.has("in")}>
             {on.has("in") ? "You’re in" : "Hop on"}
           </button>
-        </>
+        </div>
       )}
-      {post.kind === "opportunity" && (
-        <button className={`btn sm ${on.has("interested") ? "on" : "line"}`} onClick={() => toggle("interested")} aria-pressed={on.has("interested")}>
-          <Star size={14} /> {on.has("interested") ? "Interested" : "I’m interested"} <span className="num">· {counts.interested}</span>
-        </button>
-      )}
-      <button className="btn quiet sm" onClick={() => toggle("like")} aria-pressed={on.has("like")} aria-label={`Like, ${counts.like}`}>
-        <Heart size={15} fill={on.has("like") ? "currentColor" : "none"} /> <span className="num">{counts.like}</span>
-      </button>
+    <div className="acts">
       {!detail && (
-        <Link className="btn quiet sm" href={`/posts/${post.id}`}>
-          <MessageCircle size={15} /> <span className="num">{post.comment_count}</span>
+        <Link className="react" href={`/posts/${post.id}`} aria-label={`Comments, ${post.comment_count}`}>
+          <MessageSquare size={15} fill="currentColor" strokeWidth={1.5} aria-hidden /> <span className="num">{post.comment_count}</span>
         </Link>
       )}
+      <button className="react" onClick={() => toggle("like")} aria-pressed={on.has("like")} aria-label={`Like, ${counts.like}`}>
+        <Heart size={15} fill="currentColor" strokeWidth={1.5} aria-hidden /> <span className="num">{counts.like}</span>
+      </button>
+      {post.kind === "opportunity" ? (
+        <button className="react" onClick={() => toggle("interested")} aria-pressed={on.has("interested")} title={on.has("interested") ? "You’re interested" : "I’m interested"}>
+          <Plus size={13} aria-hidden /> {on.has("interested") ? "Interested" : "I’m interested"} <span className="num">{counts.interested || ""}</span>
+        </button>
+      ) : null}
       {!isAuthor && (post.kind === "opportunity" || post.kind === "lfg") && (
-        <button className="btn quiet sm" onClick={message} disabled={pending}>
-          <Send size={14} /> Message {authorFirst}
+        <button className="react" onClick={message} disabled={pending}>
+          <Send size={12} aria-hidden /> Message {authorFirst}
         </button>
       )}
+      {stamp && <span className="stamp num">{stamp}</span>}
       {detail && isAuthor && (
         <>
           <span className="grow" />
@@ -85,5 +87,6 @@ export function PostActions({ post, mine, isAuthor, authorFirst, detail }: Props
         </>
       )}
     </div>
+    </>
   );
 }

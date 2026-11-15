@@ -130,13 +130,23 @@ export function myConnectionStatuses() {
   }, {} as Record<string, ConnectionStatus>);
 }
 
+export type ProfileConnections = { total: number; mutual: number; preview: { id: string; name: string; avatar_url: string | null; kind: ProfileKind }[] };
+
+/** Someone's connection count, how many you share, and a few faces. */
+export function profileConnections(id: string) {
+  return read(
+    async (sb) => (check(await sb.rpc("profile_connections", { p_profile: id })) as ProfileConnections | null) ?? { total: 0, mutual: 0, preview: [] },
+    { total: 0, mutual: 0, preview: [] } as ProfileConnections,
+  );
+}
+
 /** Incoming connection requests for the signed-in user. */
 export function connectionRequests() {
   return read(async (sb) => {
     const me = check(await sb.rpc("my_profile_id")) as string | null;
     if (!me) return [];
     return check(
-      await sb.from("connections").select("requester, created_at, profile:profiles!connections_requester_fkey(id,name,headline,company,avatar_url,kind)")
+      await sb.from("connections").select("requester, created_at, profile:profiles!connections_requester_fkey(id,name,headline,company,avatar_url,kind,grad_year,major,interests)")
         .eq("addressee", me).eq("status", "pending").order("created_at", { ascending: false }),
     );
   }, [] as unknown[]);

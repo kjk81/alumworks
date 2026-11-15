@@ -1,5 +1,6 @@
 "use client";
 
+import { Briefcase, Megaphone, MessageCircle, Plus, SendHorizontal, Users } from "lucide-react";
 import { useState } from "react";
 import { createPost, type NewPost } from "@/app/actions/posts";
 import type { CityRow, InterestRow } from "@/lib/models";
@@ -7,8 +8,12 @@ import { atLocal } from "@/lib/time";
 import { OPP_LABEL, POST_KIND_LABEL } from "@/lib/ui";
 import { OPP_TYPES, type Audience, type OppType, type PostKind, type ProfileKind } from "@/lib/vocab";
 import { useAct } from "./act";
+import { Avatar } from "./kit";
+
+const KIND_ICON: Record<PostKind, typeof Users> = { lfg: Users, discussion: MessageCircle, opportunity: Briefcase, announcement: Megaphone };
 
 type Props = {
+  me?: { name: string; avatar_url: string | null; kind: string };
   myKind: ProfileKind;
   myCity: string | null;
   cities: CityRow[];
@@ -25,7 +30,7 @@ const PLACEHOLDER: Record<PostKind, string> = {
   announcement: "What should everyone know?",
 };
 
-export function Composer({ myKind, myCity, cities, interests, groupId, kinds, prompt = "Share an opportunity, ask the network, or find people to ___ with" }: Props) {
+export function Composer({ me, myKind, myCity, cities, interests, groupId, kinds, prompt = "What’s on your mind?" }: Props) {
   const allowed = (kinds ?? (["lfg", "discussion", "opportunity", "announcement"] as PostKind[])).filter(
     (k) => myKind !== "student" || (k !== "opportunity" && k !== "announcement"),
   );
@@ -38,11 +43,26 @@ export function Composer({ myKind, myCity, cities, interests, groupId, kinds, pr
   if (!open)
     return (
       <div className="composer">
-        <button className="composer-open" onClick={() => setOpen(true)}>{prompt}</button>
-        <div className="chips" style={{ marginTop: 10 }}>
-          {allowed.map((k) => (
-            <button key={k} className="chip" onClick={() => { setKind(k); setOpen(true); }}>{POST_KIND_LABEL[k]}</button>
-          ))}
+        <div className="composer-open">
+          {me ? <Avatar p={me} size={24} /> : <span />}
+          <button type="button" className="link" style={{ color: "var(--text-3)", textAlign: "left" }} onClick={() => setOpen(true)}>{prompt}</button>
+          <button type="button" className="tag" style={{ border: 0, cursor: "pointer", gap: 3 }} onClick={() => setOpen(true)}>
+            <Plus size={11} aria-hidden /> Add tag
+          </button>
+        </div>
+        <div className="composer-tools">
+          {allowed.map((k) => {
+            const Icon = KIND_ICON[k];
+            return (
+              <button key={k} type="button" className="icon-btn" aria-label={`New ${POST_KIND_LABEL[k].toLowerCase()} post`} title={POST_KIND_LABEL[k]} onClick={() => { setKind(k); setOpen(true); }}>
+                <Icon size={16} strokeWidth={1.8} />
+              </button>
+            );
+          })}
+          <span className="grow" />
+          <button type="button" className="icon-btn" aria-label="Write a post" onClick={() => setOpen(true)}>
+            <SendHorizontal size={19} strokeWidth={1.5} />
+          </button>
         </div>
       </div>
     );

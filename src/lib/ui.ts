@@ -37,6 +37,21 @@ export const OPP_LABEL: Record<OppType, string> = {
 
 export const AUDIENCE_LABEL = { all: "Everyone", alumni: "Alumni only", student: "Students only" } as const;
 
+const REGION: Record<string, string> = { ATL: "GA", SFO: "CA", NYC: "NY", SEA: "WA", LAX: "CA", AUS: "TX", CHI: "IL", BOS: "MA", CLT: "NC", DEN: "CO", TOR: "ON", MIA: "FL", VAN: "BC" };
+
+/** "Atlanta, GA" from a city row. */
+export const placeName = (c: { code: string; name: string }) => (REGION[c.code] && !c.name.includes(",") ? `${c.name}, ${REGION[c.code]}` : c.name);
+
+/** "05/12/2025" */
+export const slashDate = (iso: string, tz = "America/New_York") =>
+  new Intl.DateTimeFormat("en-US", { timeZone: tz, month: "2-digit", day: "2-digit", year: "numeric" }).format(new Date(iso));
+
+const TZ_SHORT: Record<string, string> = { "America/New_York": "ET", "America/Toronto": "ET", "America/Chicago": "CT", "America/Denver": "MT", "America/Los_Angeles": "PT", "America/Vancouver": "PT" };
+
+/** "4:00 PM ET" */
+export const clockTz = (iso: string, tz = "America/New_York") =>
+  `${new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit" }).format(new Date(iso))} ${TZ_SHORT[tz] ?? ""}`.trim();
+
 const TZ = "America/New_York";
 
 /** "TUE" / "NOV 17" / "6:30 PM" parts for the time column. */

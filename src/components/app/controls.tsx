@@ -19,7 +19,7 @@ import { Sheet } from "./sheet";
 
 // ---------- people ----------
 
-export function ConnectButton({ id, status = "none", small }: { id: string; status?: ConnectionStatus; small?: boolean }) {
+export function ConnectButton({ id, status = "none", small, primary }: { id: string; status?: ConnectionStatus; small?: boolean; primary?: boolean }) {
   const { act, pending } = useAct();
   const [s, setS] = useState(status);
   const [prop, setProp] = useState(status);
@@ -38,7 +38,7 @@ export function ConnectButton({ id, status = "none", small }: { id: string; stat
       </span>
     );
   return (
-    <button className={`${cls} line`} disabled={pending} onClick={() => act(() => connect(id), { ok: (r) => (r === "accepted" ? "Connected" : "Request sent"), then: (r) => setS(r === "accepted" ? "accepted" : "pending_out") })}>
+    <button className={`${cls} ${primary ? "" : "line"}`} disabled={pending} onClick={() => act(() => connect(id), { ok: (r) => (r === "accepted" ? "Connected" : "Request sent"), then: (r) => setS(r === "accepted" ? "accepted" : "pending_out") })}>
       <UserPlus size={14} /> Connect
     </button>
   );
