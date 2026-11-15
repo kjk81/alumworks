@@ -333,6 +333,13 @@ dialog.sheet[open] { animation: sheet-in 0.35s var(--ease); }
 @keyframes sheet-in { from { transform: translateY(14px); opacity: 0.4; } to { transform: none; opacity: 1; } }
 .sheet-h { display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; background: var(--cream); border-bottom: 1px solid var(--line); font-family: var(--display); }
 .sheet-b { padding: 18px; overflow: auto; }
+.chip.radio:has(input:disabled) { opacity: 0.45; cursor: not-allowed; }
+.bulk-sum { display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border-radius: var(--radius); background: var(--lav-50); color: var(--chip-ink); font-size: 14px; line-height: 1.4; }
+.bulk-sum svg { flex: none; margin-top: 2px; }
+.bulk-break { display: grid; gap: 4px; padding: 10px 12px; border-radius: var(--radius); background: var(--cream); font-size: 14px; }
+.bulk-break b { font-family: var(--display); font-size: 18px; font-weight: 600; color: var(--ink); }
+.bulk-confirm { display: grid; gap: 8px; padding: 14px; border-radius: var(--radius); background: var(--cream); }
+.bulk-confirm blockquote { margin: 0; padding: 8px 12px; border-radius: var(--radius); background: var(--card); color: var(--text-1); white-space: pre-wrap; }
 
 .empty { padding: 24px 4px; color: var(--text-3); }
 .empty .h3 { color: var(--ink); margin-bottom: 4px; }

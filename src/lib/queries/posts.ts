@@ -1,5 +1,5 @@
 import "server-only";
-import { check, read } from "@/lib/server/action";
+import { check, read, type Sb } from "@/lib/server/action";
 import type { CommentRow, PostJoiner, PostRow, Reacted } from "@/lib/models";
 import type { OppType, PostKind } from "@/lib/vocab";
 
@@ -13,8 +13,6 @@ export type PostFilters = {
   before?: string; // created_at cursor
   limit?: number;
 };
-
-type Sb = Parameters<Parameters<typeof read>[0]>[0];
 
 /** Faces of who hopped on each "looking for people" post (viewer excluded; they render as "You"). */
 async function withJoiners(sb: Sb, posts: PostRow[]) {

@@ -1,6 +1,7 @@
 import "server-only";
-import { check, read } from "@/lib/server/action";
+import { check, read, type Sb } from "@/lib/server/action";
 import type { BadgeRow, ConnectionStatus, Facets, GroupRow, PersonHit, ProfileRow, Suggestion } from "@/lib/models";
+import { many, one } from "@/lib/ui";
 import type { ProfileKind } from "@/lib/vocab";
 
 export type PeopleFilters = {
@@ -21,21 +22,43 @@ export type PeopleFilters = {
   offset?: number;
 };
 
+export type Params = Record<string, string | string[] | undefined>;
+
+/** The Directory's URL filters, shared by the page and "Send to all" so both see the same people. */
+export function peopleFilters(sp: Params): PeopleFilters {
+  const kind = one(sp.kind) as ProfileKind | undefined;
+  const year = (v: string | string[] | undefined) => (one(v) && Number.isFinite(Number(one(v))) ? Number(one(v)) : undefined);
+  return {
+    q: one(sp.q),
+    kinds: kind ? [kind] : undefined,
+    cities: many(sp.city),
+    colleges: many(sp.college),
+    majors: many(sp.major),
+    companies: many(sp.company),
+    job: one(sp.job),
+    interests: many(sp.interest),
+    openTo: many(sp.open),
+    gradYearMin: year(sp.from),
+    gradYearMax: year(sp.to),
+    sort: (one(sp.sort) as PeopleFilters["sort"]) ?? undefined,
+  };
+}
+
 /** Directory search: words + filters (school, location, job, company, interests, class year, students/alumni). */
 export function searchPeople(f: PeopleFilters = {}) {
-  return read(
-    async (sb) =>
-      check(
-        await sb.rpc("search_people", {
-          p_q: f.q ?? null, p_kinds: f.kinds ?? null, p_cities: f.cities ?? null, p_colleges: f.colleges ?? null,
-          p_majors: f.majors ?? null, p_companies: f.companies ?? null, p_job: f.job ?? null, p_interests: f.interests ?? null,
-          p_open_to: f.openTo ?? null, p_grad_year_min: f.gradYearMin ?? null, p_grad_year_max: f.gradYearMax ?? null,
-          p_near_lat: f.near?.lat ?? null, p_near_lng: f.near?.lng ?? null, p_radius_km: f.near ? (f.near.radiusKm ?? 50) : null,
-          p_sort: f.sort ?? "relevance", p_lim: f.limit ?? 30, p_off: f.offset ?? 0,
-        }),
-      ) as PersonHit[],
-    [] as PersonHit[],
-  );
+  return read((sb) => searchPeopleWith(sb, f), [] as PersonHit[]);
+}
+
+export async function searchPeopleWith(sb: Sb, f: PeopleFilters) {
+  return check(
+    await sb.rpc("search_people", {
+      p_q: f.q ?? null, p_kinds: f.kinds ?? null, p_cities: f.cities ?? null, p_colleges: f.colleges ?? null,
+      p_majors: f.majors ?? null, p_companies: f.companies ?? null, p_job: f.job ?? null, p_interests: f.interests ?? null,
+      p_open_to: f.openTo ?? null, p_grad_year_min: f.gradYearMin ?? null, p_grad_year_max: f.gradYearMax ?? null,
+      p_near_lat: f.near?.lat ?? null, p_near_lng: f.near?.lng ?? null, p_radius_km: f.near ? (f.near.radiusKm ?? 50) : null,
+      p_sort: f.sort ?? "relevance", p_lim: f.limit ?? 30, p_off: f.offset ?? 0,
+    }),
+  ) as PersonHit[];
 }
 
 /** Option lists and counts for directory filter dropdowns. */

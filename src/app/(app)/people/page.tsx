@@ -5,10 +5,13 @@ import { ConnectButton } from "@/components/app/controls";
 import { Avatar, Empty, roleLine, yearMajor } from "@/components/app/kit";
 import type { PersonHit, Suggestion } from "@/lib/models";
 import { vocabulary } from "@/lib/queries/discovery";
-import { connectionRequests, directoryFacets, getMe, searchPeople, suggestPeople, type PeopleFilters } from "@/lib/queries/people";
-import { many, one, placeName, type SearchParams } from "@/lib/ui";
+import { connectionRequests, directoryFacets, getMe, peopleFilters, searchPeople, suggestPeople, type PeopleFilters } from "@/lib/queries/people";
+import { myEvents } from "@/lib/queries/events";
+import { myGroups } from "@/lib/queries/groups";
+import { many, one, placeName, slashDate, type SearchParams } from "@/lib/ui";
 import { OPEN_TO, unslug, type ProfileKind } from "@/lib/vocab";
 import { PeopleMap, type CityPeople } from "./people-map";
+import { SendToAll } from "./send-all";
 
 export const metadata: Metadata = { title: "People" };
 
@@ -42,29 +45,17 @@ export default async function PeoplePage({ searchParams }: { searchParams: Searc
   const sp = await searchParams;
   const view = one(sp.view) === "map" ? "map" : "list";
   const kind = one(sp.kind) as ProfileKind | undefined;
-  const f: PeopleFilters = {
-    q: one(sp.q),
-    kinds: kind ? [kind] : undefined,
-    cities: many(sp.city),
-    colleges: many(sp.college),
-    majors: many(sp.major),
-    companies: many(sp.company),
-    job: one(sp.job),
-    interests: many(sp.interest),
-    openTo: many(sp.open),
-    gradYearMin: one(sp.from) ? Number(one(sp.from)) : undefined,
-    gradYearMax: one(sp.to) ? Number(one(sp.to)) : undefined,
-    sort: (one(sp.sort) as PeopleFilters["sort"]) ?? undefined,
-    limit: view === "map" ? 200 : 60,
-  };
+  const f: PeopleFilters = { ...peopleFilters(sp), limit: view === "map" ? 200 : 60 };
   const filtered = Object.entries(f).some(([k, v]) => k !== "limit" && k !== "sort" && v !== undefined && !(Array.isArray(v) && !v.length));
-  const [me, hits, facets, vocab, suggestions, requests] = await Promise.all([
+  const [me, hits, facets, vocab, suggestions, requests, going, groups] = await Promise.all([
     getMe(),
     searchPeople(f),
     directoryFacets(),
     vocabulary(),
     filtered || view === "map" ? Promise.resolve([] as Suggestion[]) : suggestPeople(kind ? [kind] : undefined, 6),
     connectionRequests() as Promise<unknown> as Promise<Req[]>,
+    myEvents(),
+    myGroups(),
   ]);
   const city = (c: string) => vocab.cities.find((x) => x.code === c);
   const collegeName = (c: string) => vocab.colleges.find((x) => x.code === c)?.name ?? c;
@@ -100,6 +91,24 @@ export default async function PeoplePage({ searchParams }: { searchParams: Searc
     }
   }
   const cityList = [...byCity.values()].sort((a, b) => b.total - a.total);
+
+  // "Send to all": what you can invite people to, and the filters in words.
+  const tzOf = (c: string | null) => vocab.cities.find((x) => x.code === c)?.tz;
+  const inviteEvents = going
+    .filter(({ event: e, status }) => status === "going" && !e.cancelled_at && new Date(e.starts_at) > new Date())
+    .map(({ event: e }) => ({ id: e.id, label: `${e.title} · ${slashDate(e.starts_at, tzOf(e.city))}` }));
+  const inviteGroups = groups.map(({ group: g }) => ({ id: g.id, label: g.name })).sort((a, b) => a.label.localeCompare(b.label));
+  const said = [
+    kind && (kind === "alumni" ? "Alumni" : "Students"),
+    ...(f.majors ?? []),
+    ...(f.interests ?? []).map(interestName),
+    ...(f.cities ?? []).map((c) => city(c)?.name ?? c),
+    ...(f.companies ?? []), ...(f.colleges ?? []).map(collegeName),
+    f.job && `“${f.job}”`, f.q && `“${f.q}”`,
+    ...(f.openTo ?? []).map((o) => `Open to ${OPEN_TO[o as keyof typeof OPEN_TO] ?? o}`.toLowerCase().replace(/^open/, "Open")),
+    (f.gradYearMin || f.gradYearMax) && `Class ${f.gradYearMin ?? "…"}–${f.gradYearMax ?? "…"}`,
+  ].filter(Boolean) as string[];
+  const summary = said.length ? `Everyone matching ${said.join(" · ")}` : "Everyone in the Directory";
   const filterHref = Object.fromEntries(cityList.map((c) => [c.code, build({ city: [c.code], view: undefined })]));
 
   return (
@@ -182,6 +191,10 @@ export default async function PeoplePage({ searchParams }: { searchParams: Searc
             <h1 id="net-h" className="h2" style={{ fontWeight: 600, color: "#000" }}>The Directory</h1>
             <span className="sm muted num">{results.length >= (f.limit ?? 60) ? `First ${results.length}` : `${results.length} ${results.length === 1 ? "person" : "people"}`}</span>
           </div>
+          <span className="grow" />
+          {me && (
+            <SendToAll params={sp} summary={summary} shown={results.length} events={inviteEvents} groups={inviteGroups} canMessage={me.kind !== "student"} />
+          )}
           <nav className="view-toggle" aria-label="View">
             <Link href={build({ view: undefined })} aria-current={view === "list" ? "page" : undefined} aria-label="List view"><List size={18} /></Link>
             <Link href={build({ view: ["map"] })} aria-current={view === "map" ? "page" : undefined} aria-label="Map view"><MapPin size={17} /></Link>
