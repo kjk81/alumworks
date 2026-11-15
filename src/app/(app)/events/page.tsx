@@ -8,7 +8,7 @@ import { Empty, Faces } from "@/components/app/kit";
 import { MiniMap } from "@/components/app/mini-map";
 import type { EventProof } from "@/lib/models";
 import { vocabulary } from "@/lib/queries/discovery";
-import { groupNames, myEvents, recommendEvents, upcomingEvents } from "@/lib/queries/events";
+import { eventFaces, eventsAttendance, groupNames, myEvents, recommendEvents, upcomingEvents } from "@/lib/queries/events";
 import { getMe } from "@/lib/queries/people";
 import { addDays, localYmd } from "@/lib/time";
 import { clockTz, nextOfSeries, one, whenParts, type SearchParams } from "@/lib/ui";
@@ -33,7 +33,8 @@ export default async function EventsPage({ searchParams }: { searchParams: Searc
 
   let cards: Card[];
   if (tab === "mine") {
-    cards = going.map(({ event: e, status }) => ({ ...e, faces: [], proof: null, going: status === "going" }));
+    const faces = await eventFaces(going.map((g) => g.event.id));
+    cards = going.map(({ event: e, status }) => ({ ...e, faces: faces[e.id] ?? [], proof: null, going: status === "going" }));
   } else if (tab === "foryou") {
     const recs = await recommendEvents(20);
     cards = recs.map((e) => ({ ...e, faces: e.proof?.preview ?? [], going: goingIds.get(e.id) === "going" }));
@@ -41,7 +42,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Searc
     const list = nextOfSeries(await upcomingEvents({ q, city, tags: tag ? [tag] : undefined, limit: 40, radiusKm: city ? 80 : 20000 }));
     cards = list.map((e) => ({ ...e, faces: e.proof?.preview ?? [], going: goingIds.get(e.id) === "going" }));
   }
-  const hosts = await groupNames(cards.map((c) => c.group_id));
+  const [hosts, att] = await Promise.all([groupNames(cards.map((c) => c.group_id)), eventsAttendance(cards.map((c) => c.id))]);
   for (const c of cards) c.host = c.group_id ? hosts[c.group_id] : null;
 
   // Day buckets in the viewer's city: Today, Tomorrow, This week, Later.
@@ -66,9 +67,6 @@ export default async function EventsPage({ searchParams }: { searchParams: Searc
     return label === "Today" || label === "Tomorrow" ? `${cap(w.dow)}, ${date}` : label === "This Week" ? `Upcoming: ${date}` : `From ${date}`;
   };
 
-  // "Yellow Jackets attending" across the events on screen.
-  const faces = [...new Map(cards.flatMap((c) => c.proof?.preview ?? []).map((p) => [p.id, p])).values()];
-  const totals = cards.reduce((t, c) => ({ alumni: t.alumni + (c.proof?.alumni_going ?? 0), students: t.students + (c.proof?.students_going ?? 0), going: t.going + c.going_count }), { alumni: 0, students: 0, going: 0 });
   const pts = cards.filter((c) => c.lat != null && c.lng != null && (!here || Math.abs(c.lat! - here.lat) < 0.6 && Math.abs(c.lng! - here.lon) < 0.6)).slice(0, 9);
   const center = here ? { lng: here.lon, lat: here.lat } : pts[0] ? { lng: pts[0].lng!, lat: pts[0].lat! } : { lng: -84.396, lat: 33.776 };
 
@@ -127,12 +125,12 @@ export default async function EventsPage({ searchParams }: { searchParams: Searc
         <aside className="sticky" style={{ display: "grid", gap: 15 }}>
           <section className="card side-card" aria-labelledby="yj-h">
             <h2 id="yj-h" className="ttl"><UsersRound size={20} aria-hidden /> Yellow Jackets Attending</h2>
-            {totals.going ? (
+            {att.going ? (
               <>
-                <Faces faces={faces} total={totals.going} size="md" max={7} />
+                <Faces faces={att.preview} total={att.going} me={att.me} size="md" max={7} />
                 <div className="stat-pill">
-                  <span><GraduationCap size={15} aria-hidden /> <span className="num">{totals.alumni}</span> Alumni</span>
-                  <span><GraduationCap size={15} aria-hidden /> <span className="num">{totals.students}</span> Students</span>
+                  <span><GraduationCap size={15} aria-hidden /> <span className="num">{att.alumni}</span> {att.alumni === 1 ? "Alum" : "Alumni"}</span>
+                  <span><GraduationCap size={15} aria-hidden /> <span className="num">{att.students}</span> {att.students === 1 ? "Student" : "Students"}</span>
                 </div>
               </>
             ) : <p className="sm muted">No RSVPs yet for these events.</p>}

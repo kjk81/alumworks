@@ -47,7 +47,7 @@ export function PostActions({ post, mine, isAuthor, authorFirst, detail, stamp }
     <>
       {post.kind === "lfg" && (
         <div className="acts">
-          <Seats count={counts.in} me={on.has("in")} />
+          <Seats faces={post.joiners} count={counts.in} me={on.has("in")} />
           <span className="grow" />
           <button className={`btn sm ${on.has("in") ? "on" : ""}`} onClick={() => toggle("in")} aria-pressed={on.has("in")}>
             {on.has("in") ? "You’re in" : "Hop on"}

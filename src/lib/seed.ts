@@ -182,11 +182,46 @@ export const GROUP_MEMBERS: [string, string][] = [
   ["i13", "mei"], ["i10", "lena"],
 ];
 
-/** Who's going to what, beyond the host (feeds "your connections are going" in live mode). */
-export const ATTENDEES: [string, string][] = [
-  ["i0", "s1"], ["i0", "s2"], ["i0", "s5"], ["i0", "aisha"],
-  ["i2", "s4"], ["i2", "s6"], ["i11", "priya"], ["i11", "mei"], ["i19", "ben"],
-];
+const hash = (s: string) => [...s].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0, 7);
+const HELPERS = new Set(["mentoring", "hiring", "referrals"]);
+
+/**
+ * Who's going to what, beyond the host. These are real RSVP rows, so an event's going count, its faces
+ * and its alumni/student split all come from the same data. Same-city people first, then people who
+ * share the topic; bigger events (the RAW count) draw a few more.
+ */
+export const ATTENDEES: [string, string][] = (() => {
+  const fixed: [string, string][] = [
+    ["i0", "s1"], ["i0", "s2"], ["i0", "s5"], ["i0", "aisha"],
+    ["i2", "s4"], ["i2", "s6"], ["i11", "priya"], ["i11", "mei"], ["i19", "ben"],
+  ];
+  const seen = new Set(fixed.map(([e, p]) => `${e}:${p}`));
+  const out = [...fixed];
+  for (const e of EVENTS) {
+    const tag = e.tags[0] ?? "";
+    const want = Math.min(10, Math.max(3, Math.round(Math.log2(e.going_count))));
+    // Students only RSVP in their own city; alumni travel for their topics, socials and helping out at career nights.
+    const score = (p: SeedProfile) => {
+      const local = p.city === e.city;
+      if (p.kind === "student" && !local) return 0;
+      return (local ? 4 : 0) + (p.interests.includes(tag) || p.down_for.includes(tag) ? 2 : 0) +
+        (tag === "social" ? 1 : 0) + ((tag === "career" || tag === "founders") && (p.kind === "student" || p.open_to.some((o) => HELPERS.has(o))) ? 1 : 0);
+    };
+    const picks = PEOPLE.filter((p) => p.kind !== "official" && p.id !== e.host_id)
+      .map((p) => ({ id: p.id, s: score(p) }))
+      .filter((x) => x.s > 0)
+      .sort((a, b) => b.s - a.s || hash(a.id + e.id) - hash(b.id + e.id));
+    let n = fixed.filter(([id]) => id === e.id).length;
+    for (const { id } of picks) {
+      if (n >= want) break;
+      if (seen.has(`${e.id}:${id}`)) continue;
+      seen.add(`${e.id}:${id}`);
+      out.push([e.id, id]);
+      n++;
+    }
+  }
+  return out;
+})();
 
 // ---------- recurring meetups (materialized 8 weeks ahead in the database) ----------
 export type SeedSeries = { id: string; group_id: string; title: string; venue_name: string; weekday: number; start_time: string; host_id: string };

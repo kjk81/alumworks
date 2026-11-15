@@ -110,7 +110,11 @@ export type PostRow = {
   in_count: number;
   interested_count: number;
   created_at: string;
+  /** Who hopped on an lfg post, attached by the posts queries (not a column). */
+  joiners?: PostJoiner[];
 };
+
+export type PostJoiner = { id: string; name: string; avatar_url: string | null; kind: string };
 
 export type CommentRow = { id: number; post_id: string; author_id: string; parent_id: number | null; body: string; created_at: string };
 

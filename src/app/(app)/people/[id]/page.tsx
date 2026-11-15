@@ -7,7 +7,7 @@ import { EventCard } from "@/components/app/event-card";
 import { Avatar, Empty, Faces } from "@/components/app/kit";
 import { PostItem } from "@/components/app/post-item";
 import { vocabulary } from "@/lib/queries/discovery";
-import { eventsAttending, groupNames } from "@/lib/queries/events";
+import { eventFaces, eventsAttending, groupNames, myEvents } from "@/lib/queries/events";
 import { getProfile, peopleByIds, profileConnections } from "@/lib/queries/people";
 import { listPosts, myReactions } from "@/lib/queries/posts";
 import { one, placeName, type SearchParams } from "@/lib/ui";
@@ -49,10 +49,12 @@ export default async function ProfilePage({ params, searchParams }: { params: Pr
   let body: React.ReactNode;
   if (tab === "events") {
     const events = await eventsAttending(p.id);
-    const hosts = await groupNames(events.map((e) => e.group_id));
+    const ids = events.map((e) => e.id);
+    const [hosts, faces, mine] = await Promise.all([groupNames(events.map((e) => e.group_id)), eventFaces(ids), isMe ? null : myEvents()]);
+    const imGoing = (eid: string) => isMe || !!mine?.some((m) => m.event.id === eid && m.status === "going");
     body = events.length ? (
       <div style={{ display: "grid", gap: 15, maxWidth: 733 }}>
-        {events.map((e) => <EventCard key={e.id} e={{ ...e, host: e.group_id ? hosts[e.group_id] : null }} tz={tzOf(e.city)} compact />)}
+        {events.map((e) => <EventCard key={e.id} e={{ ...e, host: e.group_id ? hosts[e.group_id] : null, faces: faces[e.id] ?? [] }} tz={tzOf(e.city)} compact going={imGoing(e.id)} />)}
       </div>
     ) : <div className="card"><Empty title={isMe ? "You haven’t RSVP’d to anything yet" : `${first} hasn’t RSVP’d to anything you can see`}><Link className="u" href="/events">Browse events</Link></Empty></div>;
   } else if (tab === "activities") {

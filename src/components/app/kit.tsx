@@ -46,21 +46,28 @@ export const majorShort = (m?: string | null) => {
 export const yearMajor = (p: { grad_year?: number | null; major?: string | null; company?: string | null }) =>
   [classYear(p.grad_year), majorShort(p.major) || p.company].filter(Boolean).join(" | ");
 
-/** Overlapping faces with a "+N" pill for the rest. */
-export function Faces({ faces, total, size = "sm", max = 4 }: { faces: Who[]; total: number; size?: "sm" | "md" | "lg"; max?: number }) {
-  const shown = faces.slice(0, max);
-  const rest = Math.max(0, total - shown.length);
-  if (!total) return null;
+function Face({ f }: { f: Who }) {
   return (
-    <span className={`seats ${size}`} aria-label={`${total} ${total === 1 ? "person" : "people"}`}>
-      {shown.map((f, i) => (
-        <span key={i} className="seat" title={f.name}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          {f.avatar_url ? <img src={f.avatar_url} alt="" /> : initials(f.name)}
-        </span>
-      ))}
-      {Array.from({ length: Math.min(max, total) - shown.length }, (_, i) => <span key={`f${i}`} className="seat" />)}
-      {rest > 0 && <span className="seat more num">+{rest}</span>}
+    <span className="seat" title={f.name}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {f.avatar_url ? <img src={f.avatar_url} alt="" /> : initials(f.name)}
+    </span>
+  );
+}
+
+/**
+ * Overlapping faces with a "+N" pill for everyone not drawn. `faces` leaves the viewer out; `me` adds a
+ * "You" seat. `total` counts everyone, so You + faces + N always equals it.
+ */
+export function Faces({ faces, total, me = false, size = "sm", max = 4 }: { faces: Who[]; total: number; me?: boolean; size?: "sm" | "md" | "lg"; max?: number }) {
+  if (!total) return null;
+  const shown = faces.slice(0, Math.max(0, Math.min(max - (me ? 1 : 0), total - (me ? 1 : 0))));
+  const rest = Math.max(0, total - shown.length - (me ? 1 : 0));
+  return (
+    <span className={`seats ${size}`} aria-label={`${total} ${total === 1 ? "person" : "people"}${me ? ", including you" : ""}`}>
+      {me && <span className="seat me" title="You">You</span>}
+      {shown.map((f, i) => <Face key={i} f={f} />)}
+      {rest > 0 && <span className="seat more num" title={`${rest} more`}>+{rest}</span>}
     </span>
   );
 }
@@ -68,19 +75,15 @@ export function Faces({ faces, total, size = "sm", max = 4 }: { faces: Who[]; to
 /** Filled seats are people who hopped on; your seat lands first. */
 export function Seats({ faces = [], count, me = false, max = 5 }: { faces?: Who[]; count: number; me?: boolean; max?: number }) {
   if (!count && !me) return <span className="seats"><span className="seat vacant" /><span className="seat-count muted">No one yet. Be the first.</span></span>;
-  const shown = faces.slice(0, max);
-  const filler = Math.max(0, Math.min(max, count) - shown.length - (me ? 1 : 0));
-  const empties = Math.max(0, Math.min(2, max - shown.length - filler - (me ? 1 : 0)));
+  const others = Math.max(0, count - (me ? 1 : 0));
+  const shown = faces.slice(0, Math.min(others, max - (me ? 1 : 0)));
+  const rest = others - shown.length;
+  const empties = rest > 0 ? 0 : Math.max(0, Math.min(2, max - shown.length - (me ? 1 : 0)));
   return (
     <span className="seats" aria-label={`${count} in`}>
       {me && <span className="seat me" title="You">You</span>}
-      {shown.map((f, i) => (
-        <span key={i} className="seat" title={f.name}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          {f.avatar_url ? <img src={f.avatar_url} alt="" /> : initials(f.name)}
-        </span>
-      ))}
-      {Array.from({ length: filler }, (_, i) => <span key={`f${i}`} className="seat" />)}
+      {shown.map((f, i) => <Face key={i} f={f} />)}
+      {rest > 0 && <span className="seat more num" title={`${rest} more`}>+{rest}</span>}
       {Array.from({ length: empties }, (_, i) => <span key={`e${i}`} className="seat vacant" />)}
       <span className="seat-count num">{count} in</span>
     </span>

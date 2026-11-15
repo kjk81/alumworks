@@ -1,6 +1,7 @@
 import "server-only";
 import { check, read } from "@/lib/server/action";
 import type { EventProof, EventRec, EventRow, GroupRow, UpcomingEvent } from "@/lib/models";
+import type { ProfileKind } from "@/lib/vocab";
 
 export type UpcomingFilters = {
   near?: { lat: number; lng: number }; // defaults to your city
@@ -36,6 +37,27 @@ export function recommendEvents(limit = 10) {
 
 export function eventProof(eventId: string) {
   return read(async (sb) => check(await sb.rpc("event_proof", { p_event: eventId })) as EventProof | null, null as EventProof | null);
+}
+
+export type Face = { id: string; name: string; avatar_url: string | null; kind: ProfileKind };
+
+/** A few attendee faces per event (viewer excluded), for lists that don't carry proof. */
+export function eventFaces(ids: string[], preview = 5) {
+  return read(async (sb) => {
+    if (!ids.length) return {};
+    return (check(await sb.rpc("event_faces", { p_events: ids, p_preview: preview })) as Record<string, Face[]> | null) ?? {};
+  }, {} as Record<string, Face[]>);
+}
+
+export type Attendance = { going: number; alumni: number; students: number; me: boolean; preview: Face[] };
+
+/** Everyone going to any of these events, counted once, with the alumni/student split and faces from the same rows. */
+export function eventsAttendance(ids: string[], preview = 7) {
+  const none: Attendance = { going: 0, alumni: 0, students: 0, me: false, preview: [] };
+  return read(async (sb) => {
+    if (!ids.length) return none;
+    return (check(await sb.rpc("events_attendance", { p_events: ids, p_preview: preview })) as Attendance | null) ?? none;
+  }, none);
 }
 
 export type EventDetail = {

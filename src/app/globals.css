@@ -279,7 +279,9 @@ button.list-link { background: none; border: 0; border-bottom: 1px solid var(--l
 .ecard .ln svg { flex: none; }
 .ecard .att { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px 20px; flex-wrap: wrap; }
 .ecard .att .lbl { display: flex; align-items: center; gap: 6px; font-family: var(--button); font-weight: 600; font-size: 16px; color: var(--ink); }
-.ecard .att .seat { border-color: var(--cream); }
+.ecard .att .seat { width: 27px; height: 27px; margin-left: -6px; border-color: var(--card); font-family: var(--body); font-size: 10px; letter-spacing: -0.02em; }
+.ecard .att .seat:first-child { margin-left: 0; }
+.ecard .att .seat.more { width: auto; min-width: 32px; font-size: 11px; }
 .ecard .att .tag:first-child { font-weight: 700; }
 .ecard.cancelled .ttl { text-decoration: line-through; color: var(--text-3); }
 .ecard .num-badge { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; background: var(--blue); color: #fff; font: 600 12px var(--body); margin-right: 8px; vertical-align: 3px; }

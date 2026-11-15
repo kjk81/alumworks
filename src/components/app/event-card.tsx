@@ -42,7 +42,7 @@ export function EventCard({ e, tz, num, compact, coverLeft, sel, going, id }: { 
       <div className="att">
         <span className="lbl">
           Attending:
-          {e.going_count ? <Faces faces={e.faces ?? []} total={e.going_count} max={5} /> : <span className="sm muted" style={{ fontWeight: 400 }}>No one yet</span>}
+          {e.going_count ? <Faces faces={e.faces ?? []} total={e.going_count} me={going} max={5} /> : <span className="sm muted" style={{ fontWeight: 400 }}>No one yet</span>}
         </span>
         {tags.length > 0 && <span className="tags">{tags.map((t) => <span key={t} className="tag">{t}</span>)}</span>}
       </div>

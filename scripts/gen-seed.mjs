@@ -86,15 +86,10 @@ out.push(
   ),
 );
 
-// Display counts: the seed stands in for a bigger network than the handful of seeded rows.
+// Display counts: the seed stands in for a bigger network than the handful of seeded rows. Event going counts
+// are left to the attendee trigger so they always match the faces and alumni/student split shown beside them.
 out.push(
   `update public.groups g set member_count = v.n from (values ${GROUPS.map((g) => `(${q(g.id)},${g.member_count})`).join(",")}) v(id, n) where g.id = v.id;`,
-);
-out.push(
-  `update public.events e set going_count = v.n from (values ${EVENTS.map((e) => `(${q(e.id)},${e.going_count})`).join(",")}) v(id, n) where e.id = v.id;`,
-);
-out.push(
-  "update public.events e set going_count = greatest(e.going_count, g.member_count / 4) from public.groups g where e.series_id is not null and e.group_id = g.id;",
 );
 
 const seed = out.join("\n\n") + "\n";
