@@ -44,7 +44,10 @@ export function Conversation({ thread }: { thread: ThreadDetail }) {
     );
   }, [thread.id, thread.me, router]);
 
-  useEffect(() => end.current?.scrollIntoView({ block: "end" }), [msgs.length]);
+  // Braces matter: Chrome's scrollIntoView now returns a Promise, and an effect must return nothing or a cleanup function.
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: "end" });
+  }, [msgs.length]);
 
   const send = async (e: React.FormEvent) => {
     e.preventDefault();
