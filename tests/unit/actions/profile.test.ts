@@ -9,14 +9,32 @@ describe("saveProfile", () => {
     const patch: Required<ProfilePatch> = {
       firstName: "a", lastName: "b", pronouns: "they/them", avatarUrl: null, headline: "h", bio: "bio", jobTitle: "jt", company: "co",
       industry: "ind", city: "ATL", college: "computing", major: "CS", degree: "BS", gradYear: 2027, interests: ["tennis"], openTo: ["coffee"],
-      downFor: ["chess"], availability: ["Sat-am"], prompts: [{ q: "q", a: "a" }], hometown: "Macon", socials: { ig: "@a" }, discoverable: false,
+      downFor: ["chess"], availability: ["Sat-am"], prompts: [{ q: "q", a: "a" }], hometown: "Macon", socials: { ig: "https://instagram.com/a" },
+      discoverable: false,
     };
     await saveProfile(patch);
     expect(sb.queries("profiles", "update")[0].payload).toEqual({
       first_name: "a", last_name: "b", pronouns: "they/them", avatar_url: null, headline: "h", bio: "bio", job_title: "jt", company: "co",
       industry: "ind", city: "ATL", college: "computing", major: "CS", degree: "BS", grad_year: 2027, interests: ["tennis"], open_to: ["coffee"],
-      down_for: ["chess"], availability: ["Sat-am"], prompts: [{ q: "q", a: "a" }], hometown: "Macon", socials: { ig: "@a" }, discoverable: false,
+      down_for: ["chess"], availability: ["Sat-am"], prompts: [{ q: "q", a: "a" }], hometown: "Macon", socials: { ig: "https://instagram.com/a" },
+      discoverable: false,
     });
+  });
+
+  it("trims links, turns an empty avatar into null and drops empty social links", async () => {
+    const { sb } = asPersona("alumni");
+    await saveProfile({ avatarUrl: "  ", socials: { linkedin: " https://linkedin.com/in/ada ", ig: "" } });
+    expect(sb.queries("profiles", "update")[0].payload).toEqual({ avatar_url: null, socials: { linkedin: "https://linkedin.com/in/ada" } });
+  });
+
+  it.each([
+    [{ avatarUrl: "http://x.test/a.png" }, "Profile photo must be an https:// link"],
+    [{ avatarUrl: "javascript:alert(1)" }, "Profile photo must be an https:// link"],
+    [{ socials: { linkedin: "ada" } }, "Your linkedin link must be an https:// link"],
+  ] as [ProfilePatch, string][])("rejects a non-https link %j before writing", async (patch, error) => {
+    const { sb } = asPersona("alumni");
+    expect(await saveProfile(patch)).toEqual({ ok: false, error });
+    expect(sb.queries("profiles")).toHaveLength(0);
   });
 
   it("drops undefined values but keeps explicit nulls (clearing a field)", async () => {
@@ -53,16 +71,24 @@ describe("saveProfile", () => {
 describe("completeOnboarding", () => {
   it("joins nothing for an empty pick list but still marks onboarding done", async () => {
     const { sb } = asPersona("student");
-    expect(await completeOnboarding([])).toEqual({ ok: true, data: 0 });
+    expect(await completeOnboarding([])).toEqual({ ok: true, data: { joined: 0, failed: [] } });
     expect(sb.rpcCalls("join_groups")).toHaveLength(0);
     expect(sb.queries("profiles", "update")[0].payload).toEqual({ onboarded_at: expect.any(String) });
   });
 
   it("joins first, then stamps onboarded_at", async () => {
     const { sb } = asPersona("student");
-    sb.onRpc("join_groups", ok(3));
+    sb.onRpc("join_groups", ok({ joined: 3, failed: [] }));
     await completeOnboarding(["a", "b", "c"]);
     expect(sb.timeline()).toEqual(["rpc:my_profile_id", "rpc:join_groups", "update:profiles"]);
+  });
+
+  it("still marks onboarding done when some groups couldn't be joined, and reports which", async () => {
+    const { sb } = asPersona("student");
+    const result = { joined: 1, failed: [{ group_id: "b", error: "This group is invite-only" }] };
+    sb.onRpc("join_groups", ok(result));
+    expect(await completeOnboarding(["a", "b"])).toEqual({ ok: true, data: result });
+    expect(sb.queries("profiles", "update")).toHaveLength(1);
   });
 
   it("does not mark onboarding done when joining fails", async () => {

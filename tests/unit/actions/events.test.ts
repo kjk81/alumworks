@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { cancelEvent, createEvent, createEventSeries } from "@/app/actions/events";
+import { ok } from "../../support/fake-supabase";
 import { asPersona } from "../../support/personas";
 
 describe("createEvent", () => {
@@ -50,7 +51,24 @@ describe("cancelEvent", () => {
   it("stamps cancelled_at with the current time", async () => {
     vi.useFakeTimers({ now: new Date("2026-11-15T06:00:00Z"), toFake: ["Date"] });
     const { sb } = asPersona("alumni");
-    await cancelEvent("i0");
+    sb.onTable("events", ok([{ id: "i0" }]));
+    expect(await cancelEvent("i0")).toMatchObject({ ok: true });
     expect(sb.queries("events", "update")[0].payload).toEqual({ cancelled_at: "2026-11-15T06:00:00.000Z" });
+  });
+
+  it("errors when no row was updated (not the host, or no such event)", async () => {
+    const { sb } = asPersona("alumni");
+    sb.onTable("events", ok([]));
+    expect(await cancelEvent("i0")).toEqual({ ok: false, error: "Event not found, or you can't cancel it" });
+  });
+});
+
+describe("https links", () => {
+  it("rejects a non-https cover image before calling the database", async () => {
+    const { sb } = asPersona("alumni");
+    expect(await createEvent({ title: "t", startsAt: "2026-12-01T00:00:00Z", coverUrl: "http://img" })).toEqual({
+      ok: false, error: "Cover image must be an https:// link",
+    });
+    expect(sb.rpcCalls("create_event")).toHaveLength(0);
   });
 });

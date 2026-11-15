@@ -101,6 +101,12 @@ describe("syncCalendar: rows", () => {
     expect(rows.filter((r) => r.lat === null && r.city === "ATL")).toHaveLength(2);
   });
 
+  it("drops non-https cover and event links instead of storing them", async () => {
+    const a = adminWith();
+    await sync(a, [{ uid: "e1", start: days(3), url: "http://example.com/e1" }]);
+    expect(upserted(a)[0]).toMatchObject({ external_url: null, cover_url: null });
+  });
+
   it("skips the upsert for an empty feed", async () => {
     const a = adminWith();
     expect(await sync(a, [])).toEqual({ id: "cal-1", imported: 0, cancelled: 0 });
@@ -125,7 +131,7 @@ describe("syncCalendar: bookkeeping", () => {
     const a = adminWith();
     await sync(a, [{ uid: "e1", start: days(3) }]);
     const mark = a.queries("external_calendars", "update")[0];
-    expect(mark.payload).toEqual({ last_synced_at: expect.any(String), last_error: null });
+    expect(mark.payload).toEqual({ last_synced_at: expect.any(String), last_attempt_at: expect.any(String), last_error: null });
     expect(filterValue(mark, "eq", "id")).toBe("cal-1");
   });
 
@@ -147,7 +153,7 @@ describe("syncCalendar: failures never throw", () => {
     const res = await syncCalendar(a as never, CAL);
     expect(res).toMatchObject({ id: "cal-1", imported: 0, cancelled: 0, error: expect.stringContaining(message) });
     expect(a.queries("events", "update")).toHaveLength(0);
-    expect(a.queries("external_calendars", "update")[0].payload).toEqual({ last_error: res.error });
+    expect(a.queries("external_calendars", "update")[0].payload).toEqual({ last_attempt_at: expect.any(String), last_error: res.error });
   });
 
   it("records an upsert error", async () => {
@@ -169,20 +175,38 @@ describe("syncCalendar: failures never throw", () => {
 });
 
 describe("syncAllCalendars", () => {
-  it("syncs up to 25 active calendars, least recently synced first, one at a time", async () => {
-    const cals = [{ id: "a", url: "https://a.example/c.ics", city: null, group_id: null }, { id: "b", url: "https://b.example/c.ics", city: null, group_id: null }];
+  const cals = [{ id: "a", url: "https://a.example/c.ics", city: null, group_id: null }, { id: "b", url: "https://b.example/c.ics", city: null, group_id: null }];
+
+  it("syncs up to 25 active calendars, least recently attempted first, one at a time", async () => {
     const a = new FakeSupabase().onTable("external_calendars", (q) => (q.action === "select" ? ok(cals) : undefined));
     stubFetch({ "https://a.example/c.ics": { body: ics([]) }, "https://b.example/c.ics": { status: 500 } });
     const res = await syncAllCalendars(a as never);
-    expect(res).toEqual([{ id: "a", imported: 0, cancelled: 0 }, { id: "b", imported: 0, cancelled: 0, error: "Could not open that link (500)" }]);
+    expect(res).toEqual({
+      results: [{ id: "a", imported: 0, cancelled: 0 }, { id: "b", imported: 0, cancelled: 0, error: "Could not open that link (500)" }],
+      error: null,
+    });
     const q = a.queries("external_calendars", "select")[0];
     expect(filterValue(q, "eq", "active")).toBe(true);
-    expect(q.modifiers).toEqual([{ op: "order", args: ["last_synced_at", { ascending: true, nullsFirst: true }] }, { op: "limit", args: [25] }]);
+    expect(q.modifiers).toEqual([{ op: "order", args: ["last_attempt_at", { ascending: true, nullsFirst: true }] }, { op: "limit", args: [25] }]);
   });
 
-  it("returns [] when there are no calendars (or the query fails)", async () => {
-    expect(await syncAllCalendars(new FakeSupabase() as never)).toEqual([]);
-    expect(await syncAllCalendars(new FakeSupabase().onTable("external_calendars", fail("boom")) as never)).toEqual([]);
+  it("stops starting new syncs once the deadline passes", async () => {
+    const a = new FakeSupabase().onTable("external_calendars", (q) => (q.action === "select" ? ok(cals) : undefined));
+    const { calls } = stubFetch({
+      "https://a.example/c.ics": () => {
+        vi.setSystemTime(Date.now() + 60_000);
+        return new Response(ics([]));
+      },
+    });
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const res = await syncAllCalendars(a as never, { deadline: Date.now() + 45_000 });
+    expect(res.results.map((r) => r.id)).toEqual(["a"]);
+    expect(calls.map((c) => c.url)).toEqual(["https://a.example/c.ics"]);
+  });
+
+  it("returns no results when there are no calendars, and reports a failed query", async () => {
+    expect(await syncAllCalendars(new FakeSupabase() as never)).toEqual({ results: [], error: null });
+    expect(await syncAllCalendars(new FakeSupabase().onTable("external_calendars", fail("boom")) as never)).toEqual({ results: [], error: "boom" });
   });
 });
 

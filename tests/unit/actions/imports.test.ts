@@ -97,9 +97,39 @@ describe("importEventLink", () => {
     expect(filterValue(admin.queries("events", "update")[0], "eq", "id")).toBe("ev-old");
   });
 
+  it("never lets a later importer's overrides rename or reschedule an existing event", async () => {
+    const { admin } = world(page({ jsonLd: [ldEvent()] }));
+    admin.onTable("events", (q) => (q.action === "select" ? ok({ id: "ev-old" }) : undefined));
+    await importEventLink(LINK, { title: "Vandalized", startsAt: "2030-01-01T00:00:00.000Z", city: "SFO" });
+    const update = admin.queries("events", "update")[0].payload as Record<string, unknown>;
+    expect(update).toMatchObject({ title: "Robotics Night", starts_at: "2026-12-02T00:00:00.000Z" });
+    expect(update).not.toHaveProperty("city");
+  });
+
+  it("leaves an existing event alone when the page itself says nothing", async () => {
+    const { admin } = world(page({}));
+    admin.onTable("events", (q) => (q.action === "select" ? ok({ id: "ev-old" }) : undefined));
+    expect(await importEventLink(LINK, { title: "Mine", startsAt: "2030-01-01T00:00:00.000Z" })).toEqual({ ok: true, data: "ev-old" });
+    expect(admin.queries("events", "update")).toHaveLength(0);
+  });
+
+  it.each(["http://lu.ma/robotics", "javascript:alert(1)"])("refuses non-https link %s without fetching", async (url) => {
+    const { admin } = asPersona("student");
+    const { calls } = stubFetch({});
+    expect(await importEventLink(url)).toEqual({ ok: false, error: "Use an https:// link." });
+    expect(calls).toHaveLength(0);
+    expect(admin.log).toHaveLength(0);
+  });
+
+  it("refuses a link that redirects to plain http", async () => {
+    asPersona("student");
+    stubFetch({ [LINK]: { redirect: "http://lu.ma/robotics" }, "http://lu.ma/robotics": { body: page({ jsonLd: [ldEvent()] }) } });
+    expect(await importEventLink(LINK)).toEqual({ ok: false, error: "Use an https:// link." });
+  });
+
   it("refuses private addresses", async () => {
     asPersona("student");
-    expect(await importEventLink("http://127.0.0.1/admin")).toEqual({ ok: false, error: "That address is not allowed" });
+    expect(await importEventLink("https://127.0.0.1/admin")).toEqual({ ok: false, error: "That address is not allowed" });
   });
 
   it("surfaces the RSVP error (e.g. a cancelled event)", async () => {

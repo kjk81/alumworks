@@ -4,6 +4,7 @@ import { fetchEventLink } from "@/lib/import/event-link";
 import { calendarSource, syncCalendar, upsertLinkEvent } from "@/lib/import/sync";
 import { check, run } from "@/lib/server/action";
 import { createAdminClient } from "@/lib/server/admin";
+import { isHttps } from "@/lib/url";
 
 /**
  * Subscribes to an external calendar feed (a Luma calendar's iCal link, Google Calendar's public .ics, ...)
@@ -27,11 +28,14 @@ export async function addCalendar(url: string, opts: { name?: string; city?: str
 
 /**
  * Imports one public event page (Luma, Eventbrite, Partiful, ...) and marks you going, so other
- * Yellow Jackets see who's headed there. Pass startsAt/title when the page doesn't expose them.
+ * Yellow Jackets see who's headed there. Pass startsAt/title when the page doesn't expose them; they only
+ * apply when this link hasn't been imported yet.
  */
 export async function importEventLink(url: string, overrides: { startsAt?: string; title?: string; city?: string } = {}) {
   return run(async (sb, me) => {
+    if (!isHttps(url.trim())) throw new Error("Use an https:// link.");
     const page = await fetchEventLink(url);
+    if (!isHttps(page.url)) throw new Error("Use an https:// link.");
     const startsAt = overrides.startsAt ?? page.startsAt;
     const title = overrides.title ?? page.title;
     if (!startsAt) throw new Error("That page doesn't say when the event starts. Add a start time.");
@@ -44,6 +48,7 @@ export async function importEventLink(url: string, overrides: { startsAt?: strin
         url: page.url, coverUrl: page.coverUrl ?? null, lat: page.lat ?? null, lng: page.lng ?? null,
       },
       overrides.city ?? myCity,
+      page,
     );
     check(await sb.rpc("rsvp", { p_event: id, p_status: "going" }));
     return id;

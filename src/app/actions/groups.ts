@@ -1,6 +1,8 @@
 "use server";
 
+import type { JoinGroupsResult } from "@/lib/models";
 import { check, run, type Sb } from "@/lib/server/action";
+import { requireHttps } from "@/lib/url";
 import type { Audience, JoinPolicy } from "@/lib/vocab";
 
 const threadOf = async (sb: Sb, groupId: string) =>
@@ -27,7 +29,7 @@ export async function createGroup(g: NewGroup) {
       await sb.rpc("create_group", {
         p_name: g.name, p_description: g.description ?? "", p_topic: g.topic ?? null, p_tags: g.tags ?? [], p_city: g.city ?? null,
         p_lat: g.lat ?? null, p_lng: g.lng ?? null, p_audience: g.audience ?? "all", p_join_policy: g.joinPolicy ?? "open",
-        p_cover_url: g.coverUrl ?? null, p_id: g.id ?? null,
+        p_cover_url: requireHttps(g.coverUrl, "Cover image"), p_id: g.id ?? null,
       }),
     ) as string;
     return { id, threadId: await threadOf(sb, id) };
@@ -43,7 +45,7 @@ export async function joinGroup(groupId: string) {
 }
 
 export async function joinGroups(groupIds: string[]) {
-  return run(async (sb) => check(await sb.rpc("join_groups", { p_groups: groupIds })) as number);
+  return run(async (sb) => check(await sb.rpc("join_groups", { p_groups: groupIds })) as JoinGroupsResult);
 }
 
 export async function leaveGroup(groupId: string) {

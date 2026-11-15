@@ -89,6 +89,29 @@ export function getProfile(id: string) {
   }, null as ProfileDetail | null);
 }
 
+/** The signed-in user's profile, or null (signed out, no profile yet, or demo mode). */
+export function getMe() {
+  return read(async (sb) => {
+    const me = check(await sb.rpc("my_profile_id")) as string | null;
+    if (!me) return null;
+    return check(await sb.from("profiles").select("*").eq("id", me).maybeSingle()) as ProfileRow | null;
+  }, null as ProfileRow | null);
+}
+
+export type PersonCard = Pick<ProfileRow, "id" | "name" | "kind" | "avatar_url" | "grad_year" | "job_title" | "company" | "headline" | "major">;
+
+/** Name cards for authors, commenters and thread members. */
+export function peopleByIds(ids: string[]) {
+  return read(async (sb) => {
+    const uniq = [...new Set(ids)].filter(Boolean);
+    if (!uniq.length) return {} as Record<string, PersonCard>;
+    const rows = check(
+      await sb.from("profiles").select("id,name,kind,avatar_url,grad_year,job_title,company,headline,major").in("id", uniq),
+    ) as PersonCard[];
+    return Object.fromEntries(rows.map((r) => [r.id, r]));
+  }, {} as Record<string, PersonCard>);
+}
+
 /** Incoming connection requests for the signed-in user. */
 export function connectionRequests() {
   return read(async (sb) => {

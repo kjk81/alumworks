@@ -1,0 +1,95 @@
+// Presentational pieces with no client state: safe in server and client components.
+import Link from "next/link";
+import type { EventProof, ProfileRow } from "@/lib/models";
+import { classYear, initials, KIND_LABEL, whenParts } from "@/lib/ui";
+import type { ProfileKind } from "@/lib/vocab";
+
+type Who = { name: string; avatar_url?: string | null; kind?: ProfileKind | string };
+
+export function Avatar({ p, size = 36 }: { p: Who; size?: number }) {
+  return (
+    <span className={`av ${p.kind === "official" ? "official" : ""}`} style={{ width: size, height: size, fontSize: Math.round(size * 0.36) }} aria-hidden>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {p.avatar_url ? <img src={p.avatar_url} alt="" /> : initials(p.name)}
+    </span>
+  );
+}
+
+export function KindTag({ kind }: { kind: ProfileKind | string }) {
+  return <span className={`kind-tag ${kind}`}>{KIND_LABEL[kind as ProfileKind] ?? kind}</span>;
+}
+
+/** "Priya Raman ’18" with a link to the profile. */
+export function Name({ p, link = true }: { p: Pick<ProfileRow, "id" | "name" | "grad_year">; link?: boolean }) {
+  const inner = (
+    <>
+      {p.name} {p.grad_year ? <span className="yr">{classYear(p.grad_year)}</span> : null}
+    </>
+  );
+  return link ? <Link href={`/people/${p.id}`} className="u" style={{ textDecorationColor: "transparent" }}>{inner}</Link> : inner;
+}
+
+export const roleLine = (p: { job_title?: string; company?: string; headline?: string; major?: string; kind?: string }) =>
+  [p.job_title, p.company].filter(Boolean).join(", ") || p.headline || p.major || "";
+
+/** The signature: filled seats are people who hopped on; your seat lands in gold. */
+export function Seats({ faces = [], count, me = false, max = 5 }: { faces?: Who[]; count: number; me?: boolean; max?: number }) {
+  if (!count && !me) return <span className="seats"><span className="seat empty" /><span className="seat-count muted">No one yet. Be the first.</span></span>;
+  const shown = faces.slice(0, max);
+  const filler = Math.max(0, Math.min(max, count) - shown.length - (me ? 1 : 0));
+  const empties = Math.max(0, Math.min(2, max - shown.length - filler - (me ? 1 : 0)));
+  return (
+    <span className="seats" aria-label={`${count} in`}>
+      {me && <span className="seat me" title="You">You</span>}
+      {shown.map((f, i) => (
+        <span key={i} className="seat" title={f.name}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {f.avatar_url ? <img src={f.avatar_url} alt="" /> : initials(f.name)}
+        </span>
+      ))}
+      {Array.from({ length: filler }, (_, i) => <span key={`f${i}`} className="seat" />)}
+      {Array.from({ length: empties }, (_, i) => <span key={`e${i}`} className="seat empty" />)}
+      <span className="seat-count num">{count} in</span>
+    </span>
+  );
+}
+
+/** "212 going · 180 alumni · 4 you know" */
+export function proofLine(p: EventProof | null, going: number) {
+  if (!p) return `${going} going`;
+  const bits = [`${p.going} going`];
+  if (p.alumni_going) bits.push(`${p.alumni_going} ${p.alumni_going === 1 ? "alum" : "alumni"}`);
+  if (p.students_going) bits.push(`${p.students_going} student${p.students_going === 1 ? "" : "s"}`);
+  if (p.connections_going) bits.push(`${p.connections_going} you know`);
+  else if (p.group_mates_going) bits.push(`${p.group_mates_going} from your groups`);
+  return bits.join(" · ");
+}
+
+type EventLike = { id: string; title: string; starts_at: string; venue_name?: string; going_count: number; series_id?: string | null; source?: string; cancelled_at?: string | null };
+
+/** One row in an event list: date block, title and proof, optional action on the right. */
+export function EventLine({ e, tz, mine, sub, children }: { e: EventLike; tz?: string; mine?: boolean; sub?: React.ReactNode; children?: React.ReactNode }) {
+  const w = whenParts(e.starts_at, tz);
+  return (
+    <div className={`item ${mine ? "mine" : ""} ${e.cancelled_at ? "cancelled" : ""}`}>
+      <span className="when">{w.dow}<b className="num">{w.day}</b>{w.mon}</span>
+      <div style={{ minWidth: 0 }}>
+        <Link href={`/events/${e.id}`} className="h3">{e.title}</Link>
+        <div className="sm muted">
+          {[w.time, e.venue_name, e.cancelled_at ? "Cancelled" : `${e.going_count} going`, e.series_id && "Repeats", e.source && e.source !== "swarm" && "Imported"].filter(Boolean).join(" · ")}
+        </div>
+        {sub}
+      </div>
+      {children ?? <span />}
+    </div>
+  );
+}
+
+export function Empty({ title, children }: { title: string; children?: React.ReactNode }) {
+  return (
+    <div className="empty">
+      <p className="h3">{title}</p>
+      {children && <div className="sm">{children}</div>}
+    </div>
+  );
+}

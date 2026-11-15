@@ -319,7 +319,20 @@ describe("external_calendars RLS", () => {
     await expect(cal(a, { active: false })).rejects.toThrow("permission denied");
     const [row] = await cal(a);
     await expect(a.update("external_calendars", { last_error: null }, { id: row.id })).rejects.toThrow("permission denied");
+    await expect(a.update("external_calendars", { last_attempt_at: inDays(0) }, { id: row.id })).rejects.toThrow("permission denied");
     expect(await a.update("external_calendars", { active: false }, { id: row.id })).toHaveLength(1);
+  });
+
+  it("moving a calendar into a group needs owner or admin rights there", async () => {
+    const a = await w.alumni();
+    const [row] = await cal(a);
+    const someoneElses = await makeGroup(await w.alumni());
+    await expect(a.update("external_calendars", { group_id: someoneElses }, { id: row.id })).rejects.toThrow("row-level security");
+    await a.rpc("join_group", { p_group: someoneElses });
+    await expect(a.update("external_calendars", { group_id: someoneElses }, { id: row.id })).rejects.toThrow("row-level security");
+    const mine = await makeGroup(a);
+    expect(await a.update("external_calendars", { group_id: mine }, { id: row.id })).toMatchObject([{ group_id: mine }]);
+    expect(await a.update("external_calendars", { group_id: null }, { id: row.id })).toMatchObject([{ group_id: null }]);
   });
 
   it("feed URLs are visible only to the adder and the group's owner or admins", async () => {
@@ -333,5 +346,26 @@ describe("external_calendars RLS", () => {
     expect(await a.count("external_calendars", { id: mine.id })).toBe(1);
     await owner.rpc("set_member_role", { p_group: g, p_profile: other.id, p_role: "admin" });
     expect(await other.count("external_calendars", { id: groupCal.id })).toBe(1);
+  });
+});
+
+describe("https-only links", () => {
+  const BAD = ["http://img.test/a.png", "javascript:alert(1)", "data:text/html,hi", "https://", " https://img.test/a.png"];
+
+  it.each(BAD)("rejects %j as a group or event cover, and accepts https", async (url) => {
+    const a = await w.alumni();
+    await expect(makeGroup(a, { p_cover_url: url })).rejects.toThrow("groups_cover_url_https");
+    await expect(makeEvent(a, { p_cover_url: url })).rejects.toThrow("events_cover_url_https");
+    expect(await w.admin.one("groups", { id: await makeGroup(a, { p_cover_url: "https://img.test/a.png" }) })).toMatchObject({ cover_url: "https://img.test/a.png" });
+    const e = await makeEvent(a, { p_cover_url: "HTTPS://img.test/a.png" });
+    await expect(a.update("events", { cover_url: url }, { id: e })).rejects.toThrow("events_cover_url_https");
+  });
+
+  it("applies to imported event links and opportunity apply links", async () => {
+    await expect(w.admin.insert("events", { title: "x", starts_at: inDays(2), source: "link", external_url: "http://lu.ma/x" })).rejects.toThrow("events_external_url_https");
+    const a = await w.alumni();
+    const opp = { author_id: a.id, kind: "opportunity", opp_type: "internship", title: "Job" };
+    await expect(a.insert("posts", { ...opp, apply_url: "javascript:alert(1)" })).rejects.toThrow("posts_apply_url_https");
+    expect(await a.insert("posts", { ...opp, apply_url: "https://jobs.test/1" })).toHaveLength(1);
   });
 });

@@ -8,7 +8,8 @@ export async function GET(request: NextRequest) {
   if (isLive() && code) {
     const sb = await createClient();
     const { error } = await sb.auth.exchangeCodeForSession(code);
-    if (!error) return NextResponse.redirect(`${origin}/feed`);
+    const next = searchParams.get("next") ?? "";
+    if (!error) return NextResponse.redirect(`${origin}${/^\/(?!\/)/.test(next) ? next : "/feed"}`);
   }
   return NextResponse.redirect(`${origin}/login?error=link`);
 }

@@ -1,7 +1,8 @@
 "use server";
 
 import { check, run } from "@/lib/server/action";
-import type { Prompt } from "@/lib/models";
+import type { JoinGroupsResult, Prompt } from "@/lib/models";
+import { requireHttps } from "@/lib/url";
 
 /** Editable profile fields (kind, user_id and verified_at are not user-editable; the database enforces that). */
 export type ProfilePatch = Partial<{
@@ -54,19 +55,32 @@ const COLUMNS: Record<keyof ProfilePatch, string> = {
   discoverable: "discoverable",
 };
 
+/** Social links must be https URLs; an empty value removes that network. */
+const cleanSocials = (s: Record<string, string>) =>
+  Object.fromEntries(
+    Object.entries(s).flatMap(([network, url]) => {
+      const v = requireHttps(url, `Your ${network} link`);
+      return v ? [[network, v]] : [];
+    }),
+  );
+
 export async function saveProfile(p: ProfilePatch) {
   return run(async (sb, me) => {
     const patch: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(p)) if (v !== undefined && k in COLUMNS) patch[COLUMNS[k as keyof ProfilePatch]] = v;
+    if (p.avatarUrl !== undefined) patch.avatar_url = requireHttps(p.avatarUrl, "Profile photo");
+    if (p.socials !== undefined) patch.socials = cleanSocials(p.socials);
     if (Object.keys(patch).length) check(await sb.from("profiles").update(patch).eq("id", me));
   });
 }
 
-/** Last onboarding step: join the picked groups (from recommend_groups) and mark onboarding done. */
+/** Last onboarding step: join the picked groups (from recommend_groups) and mark onboarding done, even if some joins failed. */
 export async function completeOnboarding(groupIds: string[]) {
   return run(async (sb, me) => {
-    const joined = groupIds.length ? (check(await sb.rpc("join_groups", { p_groups: groupIds })) as number) : 0;
+    const result: JoinGroupsResult = groupIds.length
+      ? (check(await sb.rpc("join_groups", { p_groups: groupIds })) as JoinGroupsResult)
+      : { joined: 0, failed: [] };
     check(await sb.from("profiles").update({ onboarded_at: new Date().toISOString() }).eq("id", me));
-    return joined;
+    return result;
   });
 }
