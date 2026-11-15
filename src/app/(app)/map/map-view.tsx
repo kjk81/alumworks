@@ -19,6 +19,8 @@ const KINDS: Pin["kind"][] = ["event", "group", "opportunity"];
 const CITY_ZOOM = 5;
 
 const fc = (features: GeoJSON.Feature[]): GeoJSON.FeatureCollection => ({ type: "FeatureCollection", features });
+const cityFeatures = (cities: CityStats[]) =>
+  fc(cities.map((c) => ({ type: "Feature", geometry: { type: "Point", coordinates: [c.lon, c.lat] }, properties: { code: c.code, n: c.alumni + c.students, text: `${c.name} · ${c.alumni + c.students}` } })));
 const href = (p: Pin) => (p.kind === "event" ? `/events/${p.id}` : p.kind === "group" ? `/groups/${p.id}` : `/posts/${p.id}`);
 const sub = (p: Pin, cities: CityStats[]) => {
   const city = cities.find((c) => c.code === p.city);
@@ -38,6 +40,7 @@ export function MapView({ cities, home }: { cities: CityStats[]; home: { lon: nu
   const [sat, setSat] = useState(false);
   const [locErr, setLocErr] = useState<string | null>(null);
   const kindsRef = useRef(kinds);
+  const citiesRef = useRef(cities);
   const seq = useRef(0);
 
   const load = useCallback(async () => {
@@ -68,10 +71,7 @@ export function MapView({ cities, home }: { cities: CityStats[]; home: { lon: nu
     m.on("moveend", () => { clearTimeout(t); t = setTimeout(load, 180); });
     m.on("zoom", () => setZoom(m.getZoom()));
     m.on("load", () => {
-      m.addSource("cities", {
-        type: "geojson",
-        data: fc(cities.map((c) => ({ type: "Feature", geometry: { type: "Point", coordinates: [c.lon, c.lat] }, properties: { code: c.code, n: c.alumni + c.students, text: `${c.name} · ${c.alumni + c.students}` } }))),
-      });
+      m.addSource("cities", { type: "geojson", data: cityFeatures(citiesRef.current) });
       m.addSource("pins", { type: "geojson", data: fc([]) });
       m.addSource("sat", { type: "raster", tileSize: 256, maxzoom: 19, tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"], attribution: "Imagery © Esri" });
       // Satellite sits under the labels so street names stay readable.
@@ -100,7 +100,13 @@ export function MapView({ cities, home }: { cities: CityStats[]; home: { lon: nu
     });
     m.on("error", (e) => { if (/style|source/i.test(String(e.error?.message))) setState("error"); });
     return () => { clearTimeout(t); m.remove(); map.current = null; };
-  }, [cities, home.lat, home.lon, load]);
+  }, [home.lat, home.lon, load]);
+
+  // Every router.refresh() sends a new cities array; update the layer in place so the view keeps its position.
+  useEffect(() => {
+    citiesRef.current = cities;
+    (map.current?.getSource("cities") as GeoJSONSource | undefined)?.setData(cityFeatures(cities));
+  }, [cities]);
 
   useEffect(() => {
     kindsRef.current = kinds;

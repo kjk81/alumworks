@@ -55,18 +55,19 @@ export async function syncCalendar(admin: Admin, cal: Calendar) {
         external_uid: e.uid,
         calendar_id: cal.id,
         group_id: cal.group_id,
-        cancelled_at: null,
       });
     }
+    const seen = new Set(events.map((e) => e.uid));
     if (rows.length) {
       const { error } = await admin.from("events").upsert(rows, { onConflict: "calendar_id,external_uid" });
       if (error) throw new Error(error.message);
+      await admin.from("events").update({ cancelled_at: null, sync_cancelled: false })
+        .eq("calendar_id", cal.id).eq("sync_cancelled", true).in("external_uid", [...seen]);
     }
-    const seen = new Set(events.map((e) => e.uid));
     const { data: future } = await admin.from("events").select("id,external_uid").eq("calendar_id", cal.id)
       .gt("starts_at", new Date().toISOString()).is("cancelled_at", null);
     const gone = (future ?? []).filter((r) => !seen.has(r.external_uid)).map((r) => r.id);
-    if (gone.length) await admin.from("events").update({ cancelled_at: new Date().toISOString() }).in("id", gone);
+    if (gone.length) await admin.from("events").update({ cancelled_at: new Date().toISOString(), sync_cancelled: true }).in("id", gone);
     const now = new Date().toISOString();
     await admin.from("external_calendars").update({ last_synced_at: now, last_attempt_at: now, last_error: null }).eq("id", cal.id);
     return { id: cal.id, imported: rows.length, cancelled: gone.length };

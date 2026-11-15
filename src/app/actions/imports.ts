@@ -13,6 +13,15 @@ import { isHttps } from "@/lib/url";
 export async function addCalendar(url: string, opts: { name?: string; city?: string; groupId?: string } = {}) {
   return run(async (sb, me) => {
     const clean = url.trim().replace(/^webcal:/i, "https:");
+    const admin = createAdminClient();
+    // URLs are unique across everyone, and RLS hides other people's calendars, so look the URL up as admin.
+    const { data: existing } = await admin.from("external_calendars").select("id,url,city,group_id,added_by").eq("url", clean).maybeSingle();
+    if (existing) {
+      if (existing.added_by !== me) throw new Error("That calendar is already synced on Swarm, so its events are already here.");
+      const res = await syncCalendar(admin, existing);
+      if (res.error) throw new Error(`The sync failed: ${res.error}`);
+      return res;
+    }
     const cal = check(
       await sb
         .from("external_calendars")
@@ -20,7 +29,7 @@ export async function addCalendar(url: string, opts: { name?: string; city?: str
         .select("id,url,city,group_id")
         .single(),
     ) as { id: string; url: string; city: string | null; group_id: string | null };
-    const res = await syncCalendar(createAdminClient(), cal);
+    const res = await syncCalendar(admin, cal);
     if (res.error) throw new Error(`Saved, but the first sync failed: ${res.error}`);
     return res;
   });

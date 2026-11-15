@@ -1,6 +1,7 @@
 "use client";
 
 import { Check, Copy, Link2, Send, UserPlus, X } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { connect, removeConnection, respondConnection } from "@/app/actions/connections";
@@ -21,6 +22,11 @@ import { Sheet } from "./sheet";
 export function ConnectButton({ id, status = "none", small }: { id: string; status?: ConnectionStatus; small?: boolean }) {
   const { act, pending } = useAct();
   const [s, setS] = useState(status);
+  const [prop, setProp] = useState(status);
+  if (prop !== status) {
+    setProp(status);
+    setS(status);
+  }
   const cls = `btn ${small ? "sm" : ""}`;
   if (s === "accepted") return <span className="sm muted"><Check size={14} style={{ display: "inline", verticalAlign: "-2px" }} /> Connected</span>;
   if (s === "pending_out") return <span className="sm muted">Request sent</span>;
@@ -217,6 +223,16 @@ export function AcceptLink({ token }: { token: string }) {
     <button className="btn" disabled={pending} onClick={() => act(() => acceptInviteLink(token), { ok: "You’re in", then: (r) => r && router.push(r.event_id ? `/events/${r.event_id}` : `/groups/${r.group_id}`) })}>
       Accept invite
     </button>
+  );
+}
+
+/** A notification row; opening it marks it read so the bell count drops. */
+export function NotifLink({ id, isNew, href, className, children }: { id: number; isNew: boolean; href: string; className?: string; children: React.ReactNode }) {
+  const router = useRouter();
+  return (
+    <Link href={href} className={className} onClick={() => { if (isNew) markNotificationsRead([id]).then(() => router.refresh()); }}>
+      {children}
+    </Link>
   );
 }
 

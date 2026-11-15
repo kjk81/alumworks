@@ -1,7 +1,7 @@
 import { Bell, CalendarDays, Mail, Send, Users } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ConnectButton, InviteResponse, MarkAllRead } from "@/components/app/controls";
+import { ConnectButton, InviteResponse, MarkAllRead, NotifLink } from "@/components/app/controls";
 import { Avatar, Empty } from "@/components/app/kit";
 import { myThreads, notifications, pendingInvites } from "@/lib/queries/inbox";
 import { connectionRequests, getMe } from "@/lib/queries/people";
@@ -38,11 +38,11 @@ export default async function InboxPage({ searchParams }: { searchParams: Search
         {notifs.length ? notifs.map((n) => {
           const Icon = ICON[n.icon] ?? Bell;
           return (
-            <Link key={n.id} href={notifHref(n)} className={`notif ${n.is_new ? "new" : ""}`}>
+            <NotifLink key={n.id} id={n.id} isNew={n.is_new} href={notifHref(n)} className={`notif ${n.is_new ? "new" : ""}`}>
               <span className="ic" aria-hidden><Icon size={16} /></span>
               <span style={{ minWidth: 0 }}><b>{n.title}</b>{n.body && <span className="sm muted" style={{ display: "block" }}>{n.body}</span>}</span>
               <span className="xs muted num">{ago(n.created_at)}</span>
-            </Link>
+            </NotifLink>
           );
         }) : <Empty title="No notifications">Invites, RSVPs, replies and connection requests land here.</Empty>}
       </section>

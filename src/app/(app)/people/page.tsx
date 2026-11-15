@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ConnectButton } from "@/components/app/controls";
 import { Avatar, Empty, KindTag, Name, roleLine } from "@/components/app/kit";
 import { vocabulary } from "@/lib/queries/discovery";
-import { connectionRequests, directoryFacets, getMe, searchPeople, suggestPeople, type PeopleFilters } from "@/lib/queries/people";
+import { connectionRequests, directoryFacets, getMe, myConnectionStatuses, searchPeople, suggestPeople, type PeopleFilters } from "@/lib/queries/people";
 import { many, one, type SearchParams } from "@/lib/ui";
 import { OPEN_TO, unslug, type ProfileKind } from "@/lib/vocab";
 
@@ -29,18 +29,20 @@ export default async function PeoplePage({ searchParams }: { searchParams: Searc
     limit: 40,
   };
   const filtered = Object.entries(f).some(([k, v]) => k !== "limit" && k !== "sort" && v !== undefined && !(Array.isArray(v) && !v.length));
-  const [me, hits, facets, vocab, suggestions, requests] = await Promise.all([
+  const [me, hits, facets, vocab, suggestions, requests, rel] = await Promise.all([
     getMe(),
     searchPeople(f),
     directoryFacets(),
     vocabulary(),
     filtered ? Promise.resolve([]) : suggestPeople(kind ? [kind] : undefined, 8),
     connectionRequests() as Promise<Req[]>,
+    myConnectionStatuses(),
   ]);
   const cityName = (c: string) => vocab.cities.find((x) => x.code === c)?.name ?? c;
   const collegeName = (c: string) => vocab.colleges.find((x) => x.code === c)?.name ?? c;
   const interestName = (s: string) => vocab.interests.find((x) => x.slug === s)?.label ?? unslug(s);
-  const results = hits.filter((h) => h.id !== me?.id);
+  const pendingIn = new Set(requests.map((r) => r.requester));
+  const results = hits.filter((h) => h.id !== me?.id && !pendingIn.has(h.id));
 
   return (
     <main className="page cols-filter">
@@ -128,7 +130,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Searc
                     <div className="sub">{[roleLine(p), p.city && cityName(p.city)].filter(Boolean).join(" · ")}</div>
                     <div className="reason">{p.reasons.join(" · ")}</div>
                   </div>
-                  <ConnectButton id={p.id} small />
+                  <ConnectButton id={p.id} status={rel[p.id]} small />
                 </div>
               ))}
             </div>
@@ -151,7 +153,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Searc
                 <div className="reason">{[p.shared_interests > 0 && `${p.shared_interests} shared interest${p.shared_interests === 1 ? "" : "s"}`, p.open_to.length > 0 && `Open to ${p.open_to.map((o) => OPEN_TO[o]?.toLowerCase() ?? o).join(", ")}`].filter(Boolean).join(" · ")}</div>
               )}
             </div>
-            <ConnectButton id={p.id} small />
+            <ConnectButton id={p.id} status={rel[p.id]} small />
           </div>
         )) : <Empty title="No one matches those filters">Try fewer filters, or search by company or interest instead of name.</Empty>}
       </section>

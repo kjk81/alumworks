@@ -49,14 +49,19 @@ describe("syncCalendar: rows", () => {
     expect(upserted(a)[0]).toEqual({
       title: "Mixer", description: "", starts_at: start.toISOString(), ends_at: new Date(start.getTime() + 7200e3).toISOString(),
       venue_name: "Ponce City Market", address: "Ponce City Market, Atlanta, GA", lat: 33.77, lng: -84.37, city: null, cover_url: null,
-      external_url: "https://lu.ma/m", source: "ics", external_uid: "e1", calendar_id: "cal-1", group_id: "i3", cancelled_at: null,
+      external_url: "https://lu.ma/m", source: "ics", external_uid: "e1", calendar_id: "cal-1", group_id: "i3",
     });
   });
 
-  it("re-activates an event that comes back after being cancelled", async () => {
+  it("re-activates events it cancelled itself when they come back, and never a host's cancellation", async () => {
     const a = adminWith();
     await sync(a, [{ uid: "e1", start: days(3) }]);
-    expect(upserted(a)[0]).toMatchObject({ cancelled_at: null });
+    expect(upserted(a)[0]).not.toHaveProperty("cancelled_at");
+    const revive = a.queries("events", "update")[0];
+    expect(revive.payload).toEqual({ cancelled_at: null, sync_cancelled: false });
+    expect(filterValue(revive, "eq", "calendar_id")).toBe("cal-1");
+    expect(filterValue(revive, "eq", "sync_cancelled")).toBe(true);
+    expect(filterValue(revive, "in", "external_uid")).toEqual(["e1"]);
   });
 
   it("drops an end time that is before the start", async () => {
@@ -122,8 +127,8 @@ describe("syncCalendar: bookkeeping", () => {
     const future = a.queries("events", "select")[0];
     expect(filterValue(future, "eq", "calendar_id")).toBe("cal-1");
     expect(future.filters.map((f) => f.op)).toEqual(["eq", "gt", "is"]);
-    const cancel = a.queries("events", "update")[0];
-    expect(cancel.payload).toEqual({ cancelled_at: expect.any(String) });
+    const cancel = a.queries("events", "update")[1];
+    expect(cancel.payload).toEqual({ cancelled_at: expect.any(String), sync_cancelled: true });
     expect(filterValue(cancel, "in", "id")).toEqual(["gone1", "gone2"]);
   });
 

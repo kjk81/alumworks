@@ -33,7 +33,7 @@ export function PostItem({ post, author, mine, meId, detail }: { post: PostRow; 
         {post.company && <span>{post.company}</span>}
         {(post.location_text || post.remote) && <span><MapPin size={13} style={{ display: "inline", verticalAlign: "-2px" }} /> {[post.location_text, post.remote && "Remote OK"].filter(Boolean).join(" · ")}</span>}
         {post.happens_at && <span><CalendarDays size={13} style={{ display: "inline", verticalAlign: "-2px" }} /> {whenLine(post.happens_at)}</span>}
-        {post.expires_at && <span>Closes {new Date(post.expires_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span>}
+        {post.expires_at && <span>Closes {new Date(post.expires_at).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/New_York" })}</span>}
         {post.apply_url && <a className="u" href={post.apply_url} target="_blank" rel="noreferrer"><Link2 size={13} style={{ display: "inline", verticalAlign: "-2px" }} /> Apply</a>}
         {post.event_id && <Link className="u" href={`/events/${post.event_id}`}>See the event</Link>}
         {post.group_id && !detail && <Link className="u" href={`/groups/${post.group_id}`}>Group post</Link>}

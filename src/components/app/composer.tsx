@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { createPost, type NewPost } from "@/app/actions/posts";
 import type { CityRow, InterestRow } from "@/lib/models";
+import { atLocal } from "@/lib/time";
 import { OPP_LABEL, POST_KIND_LABEL } from "@/lib/ui";
 import { OPP_TYPES, type Audience, type OppType, type PostKind, type ProfileKind } from "@/lib/vocab";
 import { useAct } from "./act";
@@ -54,7 +55,7 @@ export function Composer({ myKind, myCity, cities, interests, groupId, kinds, pr
     const iso = (k: string) => (s(k) ? new Date(s(k)).toISOString() : undefined);
     if (!s("title")) return setErr("Add a title.");
     const p: NewPost = { kind, title: s("title"), body: s("body"), audience: (s("audience") || "all") as Audience, city: s("city") || null, groupId };
-    if (kind === "opportunity") Object.assign(p, { oppType: s("opp_type") as OppType, company: s("company"), locationText: s("location"), remote: fd.get("remote") === "on", applyUrl: s("apply_url") || undefined, expiresAt: iso("expires_at") });
+    if (kind === "opportunity") Object.assign(p, { oppType: s("opp_type") as OppType, company: s("company"), locationText: s("location"), remote: fd.get("remote") === "on", applyUrl: s("apply_url") || undefined, expiresAt: s("expires_at") ? atLocal(s("expires_at"), "23:59", "America/New_York").toISOString() : undefined });
     if (kind === "lfg") Object.assign(p, { activity: s("activity") || undefined, happensAt: iso("happens_at") });
     const ok = await act(() => createPost(p), { ok: "Posted" });
     if (ok) setOpen(false);

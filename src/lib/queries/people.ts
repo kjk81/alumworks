@@ -112,6 +112,24 @@ export function peopleByIds(ids: string[]) {
   }, {} as Record<string, PersonCard>);
 }
 
+/** The signed-in user's connection status with everyone they have a connection row with, keyed by profile id. */
+export function myConnectionStatuses() {
+  return read(async (sb) => {
+    const me = check(await sb.rpc("my_profile_id")) as string | null;
+    if (!me) return {} as Record<string, ConnectionStatus>;
+    const rows = check(
+      await sb.from("connections").select("requester,addressee,status").or(`requester.eq.${me},addressee.eq.${me}`),
+    ) as { requester: string; addressee: string; status: string }[];
+    const out: Record<string, ConnectionStatus> = {};
+    for (const c of rows) {
+      if (c.status !== "accepted" && c.status !== "pending") continue;
+      const other = c.requester === me ? c.addressee : c.requester;
+      out[other] = c.status === "accepted" ? "accepted" : c.requester === me ? "pending_out" : "pending_in";
+    }
+    return out;
+  }, {} as Record<string, ConnectionStatus>);
+}
+
 /** Incoming connection requests for the signed-in user. */
 export function connectionRequests() {
   return read(async (sb) => {

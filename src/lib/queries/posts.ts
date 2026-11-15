@@ -23,6 +23,7 @@ export function listPosts(f: PostFilters = {}) {
     if (f.city) q = q.eq("city", f.city);
     if (f.q) q = q.textSearch("search", f.q, { type: "websearch", config: "english" });
     if (f.before) q = q.lt("created_at", f.before);
+    q = q.or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`);
     return check(await q) as PostRow[];
   }, [] as PostRow[]);
 }

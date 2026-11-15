@@ -10,13 +10,13 @@ describe("listPosts", () => {
     await listPosts();
     const q = sb.queries("posts")[0];
     expect(q.modifiers).toEqual([{ op: "order", args: ["created_at", { ascending: false }] }, { op: "limit", args: [30] }]);
-    expect(q.filters).toEqual([{ op: "is", args: ["group_id", null] }]);
+    expect(q.filters).toEqual([{ op: "is", args: ["group_id", null] }, { op: "or", args: [expect.stringMatching(/^expires_at\.is\.null,expires_at\.gt\./)] }]);
   });
 
   it("shows a group's board instead of excluding group posts", async () => {
     const { sb } = asPersona("student");
     await listPosts({ groupId: "i3" });
-    expect(sb.queries("posts")[0].filters).toEqual([{ op: "eq", args: ["group_id", "i3"] }]);
+    expect(sb.queries("posts")[0].filters).toEqual([{ op: "eq", args: ["group_id", "i3"] }, { op: "or", args: [expect.stringMatching(/^expires_at\.is\.null,expires_at\.gt\./)] }]);
   });
 
   it("composes the opportunities board filters and a cursor", async () => {
@@ -34,7 +34,7 @@ describe("listPosts", () => {
   it("ignores empty kind and type lists rather than matching nothing", async () => {
     const { sb } = asPersona("student");
     await listPosts({ kinds: [], oppTypes: [], q: "", city: "" });
-    expect(sb.queries("posts")[0].filters).toEqual([{ op: "is", args: ["group_id", null] }]);
+    expect(sb.queries("posts")[0].filters).toEqual([{ op: "is", args: ["group_id", null] }, { op: "or", args: [expect.stringMatching(/^expires_at\.is\.null,expires_at\.gt\./)] }]);
   });
 
   it("returns [] in demo mode", async () => {

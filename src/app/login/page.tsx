@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useState } from "react";
 import { AuthFrame } from "@/components/app/auth-frame";
 import { createClient } from "@/lib/supabase/client";
 import { isLive } from "@/lib/supabase/env";
@@ -12,11 +13,20 @@ const safeNext = () => {
 };
 
 export default function LoginPage() {
+  return (
+    <Suspense>
+      <Login />
+    </Suspense>
+  );
+}
+
+function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [mode, setMode] = useState<"in" | "up">("up");
+  const [mode, setMode] = useState<"in" | "up">("in");
   const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
-  const [err, setErr] = useState("");
+  const linkFailed = useSearchParams().get("error") === "link";
+  const [err, setErr] = useState(linkFailed ? "That sign-in link expired or was opened in a different browser. Sign in below, or send a new link." : "");
 
   const go = () => {
     const next = safeNext();

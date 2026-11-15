@@ -13,7 +13,7 @@ import { humanError } from "@/lib/ui";
 
 type Msg = ThreadDetail["messages"][number] & { pending?: boolean };
 
-const stamp = (iso: string) => new Date(iso).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" });
+const stamp = (iso: string) => new Date(iso).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" });
 
 export function Conversation({ thread }: { thread: ThreadDetail }) {
   const router = useRouter();
@@ -38,7 +38,8 @@ export function Conversation({ thread }: { thread: ThreadDetail }) {
         .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages", filter: `thread_id=eq.${thread.id}` }, (p) => {
           const m = p.new as Msg;
           setMsgs((l) => (l.some((x) => x.id === m.id) ? l : [...l.filter((x) => !(x.pending && x.body === m.body && x.sender_id === m.sender_id)), m]));
-          if (m.sender_id !== thread.me) markThreadRead(thread.id);
+          // The shell refreshes on the same event, possibly before the read lands; refresh again once it has.
+          if (m.sender_id !== thread.me) markThreadRead(thread.id).then(() => router.refresh());
         }),
     );
   }, [thread.id, thread.me, router]);
@@ -82,7 +83,7 @@ export function Conversation({ thread }: { thread: ThreadDetail }) {
             <div key={m.id} className={`msg ${mine ? "mine" : ""} ${m.pending ? "pending" : ""}`}>
               {!mine && group && first && who && <span className="xs muted" style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 2 }}><Avatar p={who} size={18} /> {who.name}</span>}
               <p>{m.body}</p>
-              <span className="xs muted" suppressHydrationWarning>{m.pending ? "Sending…" : stamp(m.created_at)}</span>
+              <span className="xs muted">{m.pending ? "Sending…" : stamp(m.created_at)}</span>
             </div>
           );
         })}

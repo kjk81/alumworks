@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, Briefcase, CalendarDays, Map as MapIcon, MessageSquare, Newspaper, Search, Users, UsersRound } from "lucide-react";
+import { Bell, Briefcase, CalendarDays, LogOut, Map as MapIcon, MessageSquare, Newspaper, Search, Users, UsersRound } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
@@ -36,6 +36,12 @@ export function Shell({ me, unreadThreads, newNotifs, children }: { me: Me; unre
     );
   }, [meId, router]);
 
+  const signOut = async () => {
+    await createClient().auth.signOut();
+    router.replace("/login");
+    router.refresh();
+  };
+
   return (
     <>
       <header className="top">
@@ -67,6 +73,11 @@ export function Shell({ me, unreadThreads, newNotifs, children }: { me: Me; unre
               <Link href={`/people/${me.id}`} aria-label="Your profile">
                 <Avatar p={me} size={34} />
               </Link>
+            )}
+            {me && isLive() && (
+              <button type="button" className="icon-btn" onClick={signOut} aria-label="Sign out" title="Sign out">
+                <LogOut size={18} />
+              </button>
             )}
           </div>
         </div>
