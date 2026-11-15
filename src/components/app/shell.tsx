@@ -4,7 +4,7 @@ import { Bell, Briefcase, CalendarDays, Map as MapIcon, MessageSquare, Newspaper
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { createClient, subscribeAsUser } from "@/lib/supabase/client";
 import { isLive } from "@/lib/supabase/env";
 import { Avatar } from "./kit";
 
@@ -25,18 +25,16 @@ export function Shell({ me, unreadThreads, newNotifs, children }: { me: Me; unre
   const router = useRouter();
 
   // New messages and notifications refresh the counts (and the open page) as they arrive.
+  const meId = me?.id;
   useEffect(() => {
-    if (!isLive() || !me) return;
-    const sb = createClient();
-    const ch = sb
-      .channel(`me-${me.id}`)
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications", filter: `profile_id=eq.${me.id}` }, () => router.refresh())
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, () => router.refresh())
-      .subscribe();
-    return () => {
-      sb.removeChannel(ch);
-    };
-  }, [me, router]);
+    if (!isLive() || !meId) return;
+    return subscribeAsUser(createClient(), (sb) =>
+      sb
+        .channel(`me-${meId}`)
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications", filter: `profile_id=eq.${meId}` }, () => router.refresh())
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, () => router.refresh()),
+    );
+  }, [meId, router]);
 
   return (
     <>

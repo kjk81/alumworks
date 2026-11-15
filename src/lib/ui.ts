@@ -74,13 +74,18 @@ export function ago(iso: string) {
 }
 
 /** Where a notification should take you. */
-export function notifHref(n: Pick<NotificationRow, "link" | "event_id" | "group_id" | "post_id" | "thread_id" | "actor_id" | "invite_id">) {
+const LEGACY_LINKS: Record<string, string> = { "/profile": "/me", "/directory": "/people" };
+
+export function notifHref(n: Pick<NotificationRow, "type" | "link" | "event_id" | "group_id" | "post_id" | "thread_id" | "actor_id" | "invite_id">) {
+  if (n.type === "connection_request") return "/inbox?tab=requests";
+  if (n.type === "connection_accepted" && n.actor_id) return `/people/${n.actor_id}`;
+  if (n.type === "badge") return "/me";
   if (n.thread_id) return `/inbox/${n.thread_id}`;
   if (n.invite_id) return "/inbox?tab=invites";
   if (n.event_id) return `/events/${n.event_id}`;
   if (n.group_id) return `/groups/${n.group_id}`;
   if (n.post_id) return `/posts/${n.post_id}`;
-  if (n.link && n.link.startsWith("/")) return n.link;
+  if (n.link && n.link.startsWith("/")) return LEGACY_LINKS[n.link] ?? n.link;
   if (n.actor_id) return `/people/${n.actor_id}`;
   return "/inbox?tab=notifications";
 }

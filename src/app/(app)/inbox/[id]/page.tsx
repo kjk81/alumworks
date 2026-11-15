@@ -16,7 +16,7 @@ export default async function ThreadPage({ params }: { params: Promise<{ id: str
       <InboxTabs tab="messages" counts={{ messages: threads.filter((x) => x.unread && x.id !== id).length }} />
       <div className="inbox has-thread">
         <ThreadList threads={threads} current={id} me={t.me} />
-        <Conversation thread={t} />
+        <Conversation key={t.id} thread={t} />
       </div>
     </main>
   );

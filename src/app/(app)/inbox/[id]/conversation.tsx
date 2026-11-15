@@ -8,7 +8,7 @@ import { markThreadRead, sendMessage } from "@/app/actions/inbox";
 import { useToast } from "@/components/app/act";
 import { Avatar } from "@/components/app/kit";
 import type { ThreadDetail } from "@/lib/queries/inbox";
-import { createClient } from "@/lib/supabase/client";
+import { createClient, subscribeAsUser } from "@/lib/supabase/client";
 import { humanError } from "@/lib/ui";
 
 type Msg = ThreadDetail["messages"][number] & { pending?: boolean };
@@ -32,16 +32,15 @@ export function Conversation({ thread }: { thread: ThreadDetail }) {
 
   useEffect(() => {
     markThreadRead(thread.id).then(() => router.refresh());
-    const sb = createClient();
-    const ch = sb
-      .channel(`thread-${thread.id}`)
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages", filter: `thread_id=eq.${thread.id}` }, (p) => {
-        const m = p.new as Msg;
-        setMsgs((l) => (l.some((x) => x.id === m.id) ? l : [...l.filter((x) => !(x.pending && x.body === m.body && x.sender_id === m.sender_id)), m]));
-        if (m.sender_id !== thread.me) markThreadRead(thread.id);
-      })
-      .subscribe();
-    return () => { sb.removeChannel(ch); };
+    return subscribeAsUser(createClient(), (sb) =>
+      sb
+        .channel(`thread-${thread.id}`)
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages", filter: `thread_id=eq.${thread.id}` }, (p) => {
+          const m = p.new as Msg;
+          setMsgs((l) => (l.some((x) => x.id === m.id) ? l : [...l.filter((x) => !(x.pending && x.body === m.body && x.sender_id === m.sender_id)), m]));
+          if (m.sender_id !== thread.me) markThreadRead(thread.id);
+        }),
+    );
   }, [thread.id, thread.me, router]);
 
   useEffect(() => end.current?.scrollIntoView({ block: "end" }), [msgs.length]);
@@ -58,7 +57,10 @@ export function Conversation({ thread }: { thread: ThreadDetail }) {
       setMsgs((l) => l.filter((m) => m.id !== temp.id));
       setText(body);
       toast(humanError(r.error), "error");
+      return;
     }
+    const saved: Msg = r.data ?? { ...temp, pending: false };
+    setMsgs((l) => (l.some((m) => m.id === saved.id) ? l.filter((m) => m.id !== temp.id) : l.map((m) => (m.id === temp.id ? saved : m))));
   };
 
   return (
@@ -80,7 +82,7 @@ export function Conversation({ thread }: { thread: ThreadDetail }) {
             <div key={m.id} className={`msg ${mine ? "mine" : ""} ${m.pending ? "pending" : ""}`}>
               {!mine && group && first && who && <span className="xs muted" style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 2 }}><Avatar p={who} size={18} /> {who.name}</span>}
               <p>{m.body}</p>
-              <span className="xs muted">{m.pending ? "Sending…" : stamp(m.created_at)}</span>
+              <span className="xs muted" suppressHydrationWarning>{m.pending ? "Sending…" : stamp(m.created_at)}</span>
             </div>
           );
         })}

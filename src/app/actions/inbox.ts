@@ -7,8 +7,11 @@ export async function startThread(otherId: string, postId?: string) {
   return run(async (sb) => check(await sb.rpc("start_thread", { p_other: otherId, p_post: postId ?? null })) as string);
 }
 
+/** Resolves to the stored message. */
 export async function sendMessage(threadId: string, body: string) {
-  return run(async (sb, me) => check(await sb.from("messages").insert({ thread_id: threadId, sender_id: me, body })));
+  return run(async (sb, me) =>
+    check(await sb.from("messages").insert({ thread_id: threadId, sender_id: me, body }).select("id, sender_id, body, created_at").single()),
+  );
 }
 
 export async function markThreadRead(threadId: string) {
